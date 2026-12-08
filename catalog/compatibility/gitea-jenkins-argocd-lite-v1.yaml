@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=../schema/compatibility.schema.json
+#
+# 8Gi 노드용 최소 구성. 도구 셋은 gitea-jenkins-argocd-v1 에서 레지스트리 · 오브젝트
+# 스토리지 · 모니터링을 뺀 것이라 버전 판정 기준은 같다.
+id: gitea-jenkins-argocd-lite-v1
+name: "Gitea + Jenkins + Argo CD (Lite)"
+status: verified
+kubernetes:
+  min: "1.26"
+  max: "1.35"
+  recommended: "1.35"
+tools:
+  source_repository:
+    name: "Gitea"
+    chart_version: "12.7.0"
+    app_version: "1.27.0"
+    min_k8s_version: "1.26"
+    arch_support: [amd64, arm64]
+    tier: stable
+  ci_platform:
+    name: "Jenkins"
+    chart_version: "5.9.54"
+    app_version: "2.568.3"
+    min_k8s_version: "1.26"
+    arch_support: [amd64, arm64]
+    tier: stable
+  container_registry:
+    name: "Harbor"
+    chart_version: "1.15.0"
+    app_version: "2.11.0"
+    min_k8s_version: "1.26"
+    arch_support: [amd64, arm64]
+    tier: stable
+  cd_tool:
+    name: "Argo CD"
+    chart_version: "7.7.16"
+    app_version: "v2.13.3"
+    min_k8s_version: "1.26"
+    arch_support: [amd64, arm64]
+    tier: stable
+  image_scanner:
+    name: "Trivy"
+    chart_version: "0.26.0"
+    app_version: "0.74.0"
+    min_k8s_version: "1.26"
+    arch_support: [amd64, arm64]
+    tier: beta

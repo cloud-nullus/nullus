@@ -83,6 +83,9 @@ type matrixPayload struct {
 	Status     string                 `json:"status"`
 	Kubernetes k8sPayload             `json:"kubernetes"`
 	Tools      map[string]toolPayload `json:"tools"`
+	// Source 는 응답에만 싣는다(catalog | local). 요청의 값은 읽지 않는다 — 관리 API 로
+	// 만드는 매트릭스는 언제나 local 이다.
+	Source string `json:"source,omitempty"`
 }
 
 type k8sPayload struct {
@@ -135,7 +138,8 @@ func matrixToPayload(m *domain.CompatibilityMatrix) matrixPayload {
 		Kubernetes: k8sPayload{
 			Min: m.Kubernetes.Min, Max: m.Kubernetes.Max, Recommended: m.Kubernetes.Recommended,
 		},
-		Tools: make(map[string]toolPayload, len(m.Tools)),
+		Tools:  make(map[string]toolPayload, len(m.Tools)),
+		Source: m.Source,
 	}
 	for cat, t := range m.Tools {
 		p.Tools[cat] = toolPayload{
@@ -168,6 +172,10 @@ func mapCompatibilityError(c echo.Context, err error) error {
 	}
 	if errors.Is(err, port.ErrCompatibilityMatrixNotFound) {
 		return errorResponse(c, http.StatusNotFound, "COMPATIBILITY_MATRIX_NOT_FOUND", err.Error())
+	}
+	// 카탈로그 매트릭스는 저장소의 catalog/compatibility/*.yaml 을 고치는 PR 로만 바뀐다.
+	if errors.Is(err, port.ErrCompatibilityMatrixReadOnly) {
+		return errorResponse(c, http.StatusConflict, "COMPATIBILITY_MATRIX_READ_ONLY", err.Error())
 	}
 	return errorResponse(c, http.StatusInternalServerError, "COMPATIBILITY_INTERNAL", err.Error())
 }

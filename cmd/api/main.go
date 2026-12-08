@@ -63,6 +63,7 @@ import (
 	shareddomain "github.com/cloud-nullus/draft/internal/shared/domain"
 	"github.com/cloud-nullus/draft/internal/shared/middleware"
 	"github.com/cloud-nullus/draft/internal/shared/secrets"
+	stackcatalog "github.com/cloud-nullus/draft/internal/stack/adapter/catalog"
 	stackhandler "github.com/cloud-nullus/draft/internal/stack/adapter/handler"
 	stackhelm "github.com/cloud-nullus/draft/internal/stack/adapter/helm"
 	stackimagescan "github.com/cloud-nullus/draft/internal/stack/adapter/imagescan"
@@ -329,6 +330,7 @@ func main() {
 	resourceHandler := stackhandler.NewResourceHandler(calculateResourcesUC, listResourceDefaultsUC, upsertResourceDefaultUC)
 
 	pgCompatRepo := stackrepo.NewPostgresCompatibilityRepository(pool)
+	syncCompatibilityCatalog(pgCompatRepo)
 	validateCompatUC := stackuc.NewValidateCompatibility(pgCompatRepo)
 	compatHandler := stackhandler.NewCompatibilityHandler(pgCompatRepo, validateCompatUC)
 	// 재배포 기록 조회. 프론트의 재배포 기록 화면이 이 경로를 호출한다.
@@ -1094,4 +1096,26 @@ func mustBackupUseCase(ctx context.Context, m *backup.Module, stackID string) *b
 		return nil
 	}
 	return uc
+}
+
+// syncCompatibilityCatalog 는 DB 의 카탈로그 매트릭스를 바이너리에 내장한 카탈로그
+// (catalog/compatibility/*.yaml)와 같게 맞춘다(nullus-plan#118). 바뀐 게 없으면 아무것도
+// 쓰지 않는다.
+//
+// 실패해도 기동은 이어간다 — DB 에는 직전 버전이 맞춰 둔 매트릭스가 그대로 있어 배포
+// 게이트는 계속 판정한다. 여러 레플리카가 함께 떠도 어드바이저리 락이 차례를 지킨다.
+func syncCompatibilityCatalog(store stackport.CompatibilityCatalogStore) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Second)
+	defer cancel()
+	res, err := stackuc.NewSyncCompatibilityCatalog(stackcatalog.Default(), store).Execute(ctx)
+	if err != nil {
+		slog.Warn("compatibility catalog sync failed; keeping the matrices already in the database", "error", err)
+		return
+	}
+	if len(res.SkippedLocal) > 0 {
+		// 관리자가 만든 local 매트릭스가 카탈로그와 같은 id 를 쓰고 있다. local 을 지우거나
+		// 이름을 바꾸기 전까지 그 카탈로그 매트릭스는 들어오지 않는다.
+		slog.Warn("compatibility catalog matrices skipped: a local matrix uses the same id", "ids", res.SkippedLocal)
+	}
+	slog.Info("compatibility catalog synced", "changed", res.Changed, "removed", res.Removed)
 }

@@ -7,6 +7,23 @@ type CompatibilityMatrix struct {
 	Status     string // verified | untested | unsupported
 	Kubernetes KubernetesCompat
 	Tools      map[string]ToolVersion
+	// Source 는 매트릭스가 어디서 왔는지다(MatrixSourceCatalog | MatrixSourceLocal).
+	Source string
+}
+
+// 매트릭스의 출처(nullus-plan#118).
+const (
+	// MatrixSourceCatalog 는 저장소의 catalog/compatibility/*.yaml 에서 온 매트릭스다.
+	// API 가 기동할 때 DB 를 카탈로그와 같게 맞춘다 — 바꾸려면 카탈로그를 고치는 PR 을 낸다.
+	MatrixSourceCatalog = "catalog"
+	// MatrixSourceLocal 은 그 설치본에서 관리자가 만든 매트릭스다. 카탈로그 동기화가 건드리지 않는다.
+	MatrixSourceLocal = "local"
+)
+
+// ReadOnly 는 관리 API 가 이 매트릭스를 고치거나 지울 수 없는지다. 카탈로그 매트릭스를
+// 고쳐도 다음 기동에 되돌아가고 업스트림에도 남지 않으므로 막는다.
+func (m *CompatibilityMatrix) ReadOnly() bool {
+	return m.Source == MatrixSourceCatalog
 }
 
 // KubernetesCompat describes the Kubernetes version range supported by the matrix.

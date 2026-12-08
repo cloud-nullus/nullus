@@ -1,0 +1,53 @@
+# yaml-language-server: $schema=../schema/compatibility.schema.json
+#
+# 기본으로 이미지 스캐너를 고른 템플릿(gitlab-harbor-trivy-v1)의 매트릭스.
+id: gitlab-harbor-trivy-v1
+name: "GitLab + Harbor + Trivy"
+status: verified
+kubernetes:
+  min: "1.27"
+  max: "1.35"
+  recommended: "1.35"
+tools:
+  source_repository:
+    name: "GitLab CE"
+    chart_version: "8.7.2"
+    app_version: "v17.7.0"
+    min_k8s_version: "1.27"
+    arch_support: [amd64]
+    tier: stable
+  ci_platform:
+    name: "GitLab CI"
+    chart_version: "8.7.2"
+    app_version: "v17.7.0"
+    min_k8s_version: "1.27"
+    arch_support: [amd64]
+    tier: stable
+  container_registry:
+    name: "Harbor"
+    chart_version: "1.15.0"
+    app_version: "2.11.0"
+    min_k8s_version: "1.27"
+    arch_support: [amd64, arm64]
+    tier: beta
+  storage_backend:
+    name: "MinIO"
+    chart_version: "5.4.0"
+    app_version: "RELEASE.2024-12-18T13-15-44Z"
+    min_k8s_version: "1.26"
+    arch_support: [amd64, arm64]
+    tier: stable
+  cd_tool:
+    name: "Argo CD"
+    chart_version: "7.7.16"
+    app_version: "v2.13.3"
+    min_k8s_version: "1.26"
+    arch_support: [amd64, arm64]
+    tier: stable
+  image_scanner:
+    name: "Trivy"
+    chart_version: "0.26.0"
+    app_version: "0.74.0"
+    min_k8s_version: "1.26"
+    arch_support: [amd64, arm64]
+    tier: beta

@@ -255,6 +255,45 @@ describe("StackVersionsAdminPage", () => {
   });
 });
 
+describe("StackVersionsAdminPage — catalog matrices", () => {
+  const catalogMatrix: CompatibilityMatrix = {
+    ...matrices[0],
+    source: "catalog",
+  };
+
+  it("should mark a catalog matrix with a catalog badge", () => {
+    mockMatrices.current = [catalogMatrix, matrices[1]];
+    renderWithProviders(<StackVersionsAdminPage />);
+    // 목록과 상세 머리 두 곳.
+    expect(screen.getAllByText("Catalog")).toHaveLength(2);
+  });
+
+  it("should hide edit and delete for a catalog matrix and point to the catalog file", () => {
+    mockMatrices.current = [catalogMatrix, matrices[1]];
+    renderWithProviders(<StackVersionsAdminPage />);
+    expect(
+      screen.queryByRole("button", { name: /^edit$/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.queryByRole("button", { name: /^delete$/i }),
+    ).not.toBeInTheDocument();
+    expect(
+      screen.getByText("catalog/compatibility/alpha-baseline.yaml"),
+    ).toBeInTheDocument();
+  });
+
+  it("should keep edit and delete for a local matrix", () => {
+    mockMatrices.current = [catalogMatrix, matrices[1]];
+    renderWithProviders(<StackVersionsAdminPage />);
+    fireEvent.click(screen.getByText("Bravo Gamma"));
+    expect(screen.getByRole("button", { name: /^edit$/i })).toBeInTheDocument();
+    expect(
+      screen.getByRole("button", { name: /^delete$/i }),
+    ).toBeInTheDocument();
+    expect(screen.getAllByText("Catalog")).toHaveLength(1);
+  });
+});
+
 describe("StackVersionsAdminPage — upgrade bundles tab", () => {
   it("switches to the upgrade bundles tab and swaps the header action", () => {
     renderWithProviders(<StackVersionsAdminPage />);
