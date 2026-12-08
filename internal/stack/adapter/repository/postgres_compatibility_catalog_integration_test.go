@@ -14,39 +14,92 @@ import (
 	"github.com/cloud-nullus/draft/internal/stack/port"
 )
 
-// 카탈로그의 첫 판은 마이그레이션이 남긴 시드와 같은 값이다 — 기동 때 동기화가 돌아도
-// 매트릭스가 바뀌지 않는다(nullus-plan#118 1단계: 동작 변화 없음).
+// 카탈로그의 첫 판은 메모리 저장소가 들고 있던 값이다. 운영 DB 의 시드는 그 값과 몇 군데
+// 갈라져 있었다 — 메모리 저장소만 고치고 마이그레이션은 따라 고치지 않은 수정들이다. 첫
+// 기동의 동기화가 정확히 그 차이만 고치는지 고정한다. 여기 적지 않은 차이가 생기면(시드나
+// 카탈로그가 뜻하지 않게 바뀌면) 깨진다.
 //
-// 다르면 어느 매트릭스의 어느 값인지 보인다. 그때는 카탈로그를 시드 값으로 맞춘다 —
-// 운영 DB 가 지금 들고 있는 값이 시드이기 때문이다.
-func TestCatalogMatchesMigratedSeed(t *testing.T) {
+//   - 이미지 스캐너(Trivy)를 모든 매트릭스에 — 7aedb361 은 메모리 저장소에만 넣었다
+//   - gitlab-argocd-v1 · gitlab-allinone-v1 의 GitLab 은 amd64 전용 — 다른 GitLab 매트릭스와 같게
+//   - github-argocd-v1 의 GHCR 최소 Kubernetes 1.27
+func TestCatalogSync_CorrectsSeedDrift(t *testing.T) {
 	pool, cleanup := setupPostgres(t)
 	defer cleanup()
 	ctx := context.Background()
 	repo := NewPostgresCompatibilityRepository(pool)
 
-	before, err := repo.GetAll(ctx)
+	trivy := domain.ToolVersion{
+		Name: "Trivy", HelmVersion: domain.TrivyChartVersion, AppVersion: domain.TrivyAppVersion,
+		MinK8sVersion: "1.26", ArchSupport: []string{domain.ArchAMD64, domain.ArchARM64}, Tier: domain.ToolTierBeta,
+	}
+	addTrivy := func(m *domain.CompatibilityMatrix) {
+		_, had := m.Tools["image_scanner"]
+		assert.Falsef(t, had, "시드 %s 에 이미 이미지 스캐너가 있다 — 보정 목록이 낡았다", m.ID)
+		m.Tools["image_scanner"] = trivy
+	}
+	gitlabAMD64Only := func(m *domain.CompatibilityMatrix) {
+		for _, category := range []string{"source_repository", "ci_platform", "container_registry"} {
+			tool, ok := m.Tools[category]
+			require.Truef(t, ok, "%s 에 %s 가 없다", m.ID, category)
+			tool.ArchSupport = []string{domain.ArchAMD64}
+			m.Tools[category] = tool
+		}
+	}
+	ghcrMinK8s := func(m *domain.CompatibilityMatrix) {
+		tool := m.Tools["container_registry"]
+		tool.MinK8sVersion = "1.27"
+		m.Tools["container_registry"] = tool
+	}
+	corrections := map[string][]func(*domain.CompatibilityMatrix){
+		"gitea-jenkins-argocd-lite-v1": {addTrivy},
+		"gitea-jenkins-argocd-v1":      {addTrivy},
+		"github-argocd-v1":             {addTrivy, ghcrMinK8s},
+		"gitlab-allinone-v1":           {addTrivy, gitlabAMD64Only},
+		"gitlab-argocd-otel-v1":        {addTrivy},
+		"gitlab-argocd-v1":             {addTrivy, gitlabAMD64Only},
+		"gitlab-harbor-v1":             {addTrivy},
+		"gitlab-nexus-v1":              {addTrivy},
+	}
+
+	seed, err := repo.GetAll(ctx)
 	require.NoError(t, err)
-	for _, m := range before {
+	for _, m := range seed {
 		assert.Equalf(t, domain.MatrixSourceCatalog, m.Source, "000110 이 시드 %s 를 catalog 로 표시하지 않았다", m.ID)
 	}
 
 	catalog, err := stackcatalog.Default().Matrices()
 	require.NoError(t, err)
-	require.Len(t, before, len(catalog), "시드와 카탈로그의 매트릭스 수가 다르다")
+	require.Len(t, seed, len(catalog), "시드와 카탈로그의 매트릭스 수가 다르다")
+
+	var drifted []string
 	for i := range catalog {
-		assert.Equalf(t, *catalog[i], *before[i], "시드 %s 와 카탈로그가 다르다", before[i].ID)
+		corrected := *seed[i]
+		require.Equal(t, catalog[i].ID, corrected.ID)
+		if fixes, ok := corrections[corrected.ID]; ok {
+			for _, fix := range fixes {
+				fix(&corrected)
+			}
+			drifted = append(drifted, corrected.ID)
+		}
+		assert.Equalf(t, *catalog[i], corrected, "시드 %s 에 알려진 보정을 더해도 카탈로그와 다르다", corrected.ID)
 	}
 
 	res, err := repo.SyncCatalog(ctx, catalog)
 	require.NoError(t, err)
-	t.Logf("첫 동기화 결과: %+v", res)
+	assert.Equal(t, drifted, res.Changed, "첫 동기화는 갈라진 시드만 고친다")
 	assert.Empty(t, res.Removed)
 	assert.Empty(t, res.SkippedLocal)
 
 	after, err := repo.GetAll(ctx)
 	require.NoError(t, err)
-	assert.Equal(t, before, after, "동기화가 시드 매트릭스를 바꿨다")
+	require.Len(t, after, len(catalog))
+	for i := range catalog {
+		assert.Equalf(t, *catalog[i], *after[i], "동기화 뒤 %s 가 카탈로그와 다르다", catalog[i].ID)
+	}
+
+	again, err := repo.SyncCatalog(ctx, catalog)
+	require.NoError(t, err)
+	assert.Empty(t, again.Changed, "두 번째 기동은 아무것도 고치지 않는다")
 }
 
 // 동기화 규칙: 카탈로그에 있는 것은 넣거나 고치고, 빠진 catalog 행은 지우고, local 행은
@@ -56,6 +109,13 @@ func TestPostgresCompatibility_SyncCatalog(t *testing.T) {
 	defer cleanup()
 	ctx := context.Background()
 	repo := NewPostgresCompatibilityRepository(pool)
+
+	// 시드와 카탈로그의 차이(TestCatalogSync_CorrectsSeedDrift)를 먼저 맞춰 둔다 — 아래에서는
+	// 이 테스트가 만든 변화만 본다.
+	first, err := stackcatalog.Default().Matrices()
+	require.NoError(t, err)
+	_, err = repo.SyncCatalog(ctx, first)
+	require.NoError(t, err)
 
 	require.NoError(t, repo.Create(ctx, localMatrix("mine-v1", "Mine")))
 	require.NoError(t, repo.Create(ctx, localMatrix("clash-v1", "Admin made this")))
