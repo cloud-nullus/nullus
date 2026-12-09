@@ -1687,6 +1687,10 @@
     "confirm": {
       "removeMemberTitle": "Remove Member",
       "removeMemberDescription": "Remove the selected member from this organization. Continue?"
+    },
+    "errors": {
+      "saveFailed": "Couldn't save the organization.",
+      "createFailed": "Couldn't create the organization."
     }
   },
   "userManagementPage": {
@@ -1751,6 +1755,10 @@
       "deactivateDescription": "Deactivating this user will restrict login and deployment actions. Continue?",
       "revokeTitle": "Revoke Invite Link",
       "revokeDescription": "Revoking this invite link will make it unusable. Continue?"
+    },
+    "errors": {
+      "inviteLinkFailed": "Couldn't create the invite link.",
+      "inviteLinkUnavailable": "Invite links aren't available on this server yet."
     }
   },
   "developerDeployPage": {

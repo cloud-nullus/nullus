@@ -21,8 +21,8 @@ import type {
 import {
   UPGRADE_TOOL_PRESETS,
   UpgradeBundleRegisterModal,
-  apiErrorMessage,
 } from "./upgrade-bundle-register-modal";
+import { apiErrorMessage } from "../utils/api-error-message";
 
 // 업그레이드 번들 목록(관리자). 스택의 "버전 업그레이드" 탭은 여기서 verified 인 번들만 후보로 보여 준다.
 // 상태 변경은 도메인 규칙을 따른다 — draft · deprecated → verified(리허설 확인 필요), verified → deprecated,

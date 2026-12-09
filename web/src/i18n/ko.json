@@ -1687,6 +1687,10 @@
     "confirm": {
       "removeMemberTitle": "멤버 제거",
       "removeMemberDescription": "선택한 멤버를 조직에서 제거합니다. 계속하시겠습니까?"
+    },
+    "errors": {
+      "saveFailed": "조직을 저장하지 못했습니다.",
+      "createFailed": "조직을 만들지 못했습니다."
     }
   },
   "userManagementPage": {
@@ -1751,6 +1755,10 @@
       "deactivateDescription": "선택한 사용자를 비활성화하면 로그인 및 배포 작업이 제한됩니다. 계속하시겠습니까?",
       "revokeTitle": "초대 링크 철회",
       "revokeDescription": "이 초대 링크를 철회하면 더 이상 사용할 수 없습니다. 계속하시겠습니까?"
+    },
+    "errors": {
+      "inviteLinkFailed": "초대 링크를 만들지 못했습니다.",
+      "inviteLinkUnavailable": "이 서버에서는 아직 초대 링크를 만들 수 없습니다."
     }
   },
   "developerDeployPage": {

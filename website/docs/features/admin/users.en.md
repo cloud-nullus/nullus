@@ -43,12 +43,13 @@ delivery, no credential creation, and no invite token.
 
 ### Generate Invite Link
 
-Pick a role and an expiry (1, 3, 7, or 30 days; 7 by default), and a link is copied to
-the clipboard. But the server's three invite endpoints are **stubs that return empty
-responses** (`{"items":[]}`, an empty token, 204). The list is fake in-screen data, and
-if generation fails, the screen **builds a fake address** such as `inv-<timestamp>` **and
-copies it.** The app also has no `/invite/:token` route, so even a real link would 404,
-and there is no accept endpoint.
+Pick a role and an expiry (1, 3, 7, or 30 days; 7 by default) and click **Generate**, and
+the link is meant to be copied to the clipboard. But the server's three invite endpoints
+are **stubs that return empty responses** (`{"items":[]}`, an empty token, 204). So the
+**Pending Invites** list is always empty, and **Generate** shows "Invite links aren't
+available on this server yet." in the dialog and copies nothing. If the request fails, the
+reason appears in the same place. The app also has no `/invite/:token` route, and there is
+no accept endpoint.
 
 ## Role Permissions tab
 

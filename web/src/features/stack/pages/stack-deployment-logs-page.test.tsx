@@ -55,12 +55,17 @@ vi.mock('react-router-dom', async () => {
   }
 })
 
+const stacksLoading = vi.hoisted(() => ({ current: false }))
+
 const retryHistoryItems = vi.hoisted(() => ({ current: [] as Array<{
   id: string; timestamp: string; actor: string; verdict?: string; issueCodes?: string[]; acknowledgeWarnings: boolean
 }> }))
 
 vi.mock('../api/stack-api', () => ({
-  useStacks: () => ({ data: { items: mockStacks, total: mockStacks.length }, isLoading: false }),
+  useStacks: () =>
+    stacksLoading.current
+      ? { data: undefined, isLoading: true }
+      : { data: { items: mockStacks, total: mockStacks.length }, isLoading: false },
   useStackRetryHistory: () => ({ data: { items: retryHistoryItems.current } }),
 }))
 
@@ -74,20 +79,27 @@ vi.mock('../components/retry-stack-button', () => ({
 beforeEach(() => {
   vi.clearAllMocks()
   currentParamId = undefined
+  stacksLoading.current = false
   retryHistoryItems.current = []
-  // jsdom does not implement scrollIntoView; the legacy mock path uses it
-  // inside a useEffect when it streams log lines.
-  Element.prototype.scrollIntoView = vi.fn()
 })
 
 describe('StackDeploymentLogsPage', () => {
-  it('falls back to the DEPLOYMENT_DATA mock entry when id matches a fixture', () => {
+  // 예전에는 이 id 들이 화면 코드에 박힌 예시 배포(가짜 로그 · admin@nullus.io · kim@nullus.io)로
+  // 그려졌다. 이제 실제 스택만 보인다.
+  it('does not render the old demo deployments', () => {
     currentParamId = 'deploy-v1-20260220'
     renderWithProviders(<StackDeploymentLogsPage />)
-    // Legacy path renders the mocked metadata line and stage table.
-    expect(screen.getByText(/Initial stack deployment/)).toBeInTheDocument()
-    // No retry button on legacy render.
-    expect(screen.queryByTestId(/^retry-/)).not.toBeInTheDocument()
+    expect(screen.getByText(/Deployment not found: deploy-v1-20260220/)).toBeInTheDocument()
+    expect(screen.queryByText(/Initial stack deployment/)).not.toBeInTheDocument()
+    expect(screen.queryByText(/@nullus\.io/)).not.toBeInTheDocument()
+  })
+
+  it('waits for the stack list instead of reporting not found while it loads', () => {
+    currentParamId = 'real-completed-stack'
+    stacksLoading.current = true
+    renderWithProviders(<StackDeploymentLogsPage />)
+    expect(screen.getByText(/Loading/)).toBeInTheDocument()
+    expect(screen.queryByText(/Deployment not found/)).not.toBeInTheDocument()
   })
 
   it('renders real stack info without Retry when the stack is completed', () => {
@@ -105,7 +117,7 @@ describe('StackDeploymentLogsPage', () => {
     expect(screen.getByTestId('retry-real-failed-stack')).toBeInTheDocument()
   })
 
-  it('shows "Deployment not found" when neither mock nor real stack matches', () => {
+  it('shows "Deployment not found" when no stack matches', () => {
     currentParamId = 'nonexistent-stack'
     renderWithProviders(<StackDeploymentLogsPage />)
     expect(screen.getByText(/Deployment not found: nonexistent-stack/)).toBeInTheDocument()

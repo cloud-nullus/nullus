@@ -1,9 +1,11 @@
 import { describe, it, expect, beforeEach, vi } from 'vitest'
-import { screen, fireEvent } from '@testing-library/react'
+import { screen, fireEvent, within, waitFor } from '@testing-library/react'
 import { renderWithProviders } from '../../../__tests__/test-utils'
 import { OrganizationPage } from './organization-page'
 
 const mockNavigate = vi.hoisted(() => vi.fn())
+const mockCreateOrgMutate = vi.hoisted(() => vi.fn())
+const mockUpdateOrgMutate = vi.hoisted(() => vi.fn())
 
 vi.mock('react-router-dom', async () => {
   const actual = await vi.importActual<typeof import('react-router-dom')>('react-router-dom')
@@ -30,8 +32,8 @@ vi.mock('../api/admin-api', () => ({
     data: mockOrg,
     isLoading: false,
   }),
-  useCreateOrganization: () => ({ mutate: vi.fn(), isPending: false }),
-  useUpdateOrganization: () => ({ mutate: vi.fn(), isPending: false }),
+  useCreateOrganization: () => ({ mutate: mockCreateOrgMutate, isPending: false }),
+  useUpdateOrganization: () => ({ mutate: mockUpdateOrgMutate, isPending: false }),
   useMembers: () => ({
     data: {
       items: [
@@ -129,5 +131,39 @@ describe('OrganizationPage', () => {
     expect(screen.getByText(/Admin|관리자/)).toBeInTheDocument()
     expect(screen.getByText(/DevOps/)).toBeInTheDocument()
     expect(screen.getByText(/Developer|개발자/)).toBeInTheDocument()
+  })
+
+  // 만들기가 실패하면 가짜 id 로 화면에만 조직을 더하고 창을 닫았다 — 새로고침하면 사라지는 조직이다.
+  it('keeps the new-organization modal open with an error when creating fails', async () => {
+    mockCreateOrgMutate.mockImplementation((_payload: unknown, opts: { onError?: (e: unknown) => void }) =>
+      opts.onError?.(new Error('slug already exists')),
+    )
+    renderWithProviders(<OrganizationPage />)
+    fireEvent.click(screen.getByRole('button', { name: /New Organization/ }))
+    const dialog = screen.getByRole('dialog')
+    fireEvent.change(within(dialog).getByLabelText('Organization Name'), { target: { value: 'Acme Corp' } })
+    fireEvent.change(within(dialog).getByLabelText('Slug'), { target: { value: 'acme-corp' } })
+    const create = within(dialog).getByRole('button', { name: /Create Organization/ })
+    await waitFor(() => expect(create).not.toBeDisabled())
+    fireEvent.click(create)
+
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(
+      /Couldn't create the organization\..*slug already exists/,
+    )
+    expect(screen.getByRole('dialog')).toBeInTheDocument()
+    expect(screen.queryByText('Acme Corp')).not.toBeInTheDocument()
+  })
+
+  // 저장이 실패하면 화면에만 있는 조직 목록을 고치고 아무것도 알리지 않았다.
+  it('shows an error when saving the organization fails', async () => {
+    mockUpdateOrgMutate.mockImplementation((_data: unknown, opts: { onError?: (e: unknown) => void }) =>
+      opts.onError?.(new Error('forbidden')),
+    )
+    renderWithProviders(<OrganizationPage />)
+    const save = screen.getByRole('button', { name: /Save Changes/ })
+    await waitFor(() => expect(save).not.toBeDisabled())
+    fireEvent.click(save)
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(/Couldn't save the organization\..*forbidden/)
   })
 })

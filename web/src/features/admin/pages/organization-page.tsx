@@ -28,6 +28,7 @@ import { PageHeader } from '../../../components/layout/page-header'
 import { Checkbox } from '../../../components/ui/checkbox'
 import { tableHeadRowClass, thClass } from '../../../components/shared/table-chrome'
 import { Badge } from '../../../components/ui/badge'
+import { apiErrorMessage } from '../utils/api-error-message'
 
 const STATUS_BADGE: Record<MemberStatus, { className: string }> = {
   active: { className: 'bg-[color-mix(in_srgb,_var(--color-success)_15%,_transparent)] text-[var(--color-success)]' },
@@ -112,11 +113,9 @@ export function OrganizationPage() {
   const { t } = useTranslation()
   const navigate = useNavigate()
   const { data: orgData, isLoading: orgLoading } = useOrganization()
-  const [localOrgs, setLocalOrgs] = useState<Organization[]>([])
-  const organizations = useMemo(() => {
-    const fromApi = orgData ? [orgData] : []
-    return [...fromApi, ...localOrgs]
-  }, [orgData, localOrgs])
+  const organizations = useMemo<Organization[]>(() => (orgData ? [orgData] : []), [orgData])
+  const [saveError, setSaveError] = useState<string | null>(null)
+  const [createError, setCreateError] = useState<string | null>(null)
   const [selectedOrgId, setSelectedOrgId] = useState<string | null>(null)
 
   useEffect(() => {
@@ -202,17 +201,15 @@ export function OrganizationPage() {
       return
     }
 
+    setSaveError(null)
     updateOrg.mutate({
       ...data,
       clusterAccessScope,
     }, {
-      onError: () => {
-        // Mock mode fallback: update local org
-        setLocalOrgs(prev => prev.map(org => 
-          org.id === selectedOrg.id 
-            ? { ...org, ...data, clusterAccessScope }
-            : org
-        ))
+      onError: (error) => {
+        const detail = apiErrorMessage(error)
+        const base = t('organizationPage.errors.saveFailed', "Couldn't save the organization.")
+        setSaveError(detail ? `${base} ${detail}` : base)
       },
     })
   }
@@ -232,26 +229,17 @@ export function OrganizationPage() {
       domain: data.domain || undefined,
       status: 'active',
     }
+    setCreateError(null)
     createOrg.mutate(payload, {
       onSuccess: () => {
         setNewOrgModal(false)
         resetNewOrg()
       },
-      onError: () => {
-        // Mock mode fallback: add to local state
-        const mockOrg: Organization = {
-          id: `org-${Date.now()}`,
-          name: payload.name,
-          slug: payload.slug,
-          domain: payload.domain || '',
-          status: 'active',
-          clusterAccessScope: [],
-          createdAt: new Date().toISOString(),
-        }
-        setLocalOrgs(prev => [...prev, mockOrg])
-        setNewOrgModal(false)
-        resetNewOrg()
-        setSelectedOrgId(mockOrg.id)
+      // 실패하면 창을 닫지 않고 이유를 보인다. 화면에만 있는 조직을 만들지 않는다.
+      onError: (error) => {
+        const detail = apiErrorMessage(error)
+        const base = t('organizationPage.errors.createFailed', "Couldn't create the organization.")
+        setCreateError(detail ? `${base} ${detail}` : base)
       },
     })
   }
@@ -296,6 +284,7 @@ export function OrganizationPage() {
             type="button"
             onClick={() => {
               resetNewOrg()
+              setCreateError(null)
               setNewOrgModal(true)
             }}
           >
@@ -358,6 +347,11 @@ export function OrganizationPage() {
                       {t('organizationPage.actions.saveChanges', 'Save Changes')}
                     </Button>
                   </div>
+                  {saveError && (
+                    <p role="alert" className="mb-3 mt-0 text-xs text-[var(--color-error)]">
+                      {saveError}
+                    </p>
+                  )}
 
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
                     <Input label={t('organizationPage.form.organizationName', 'Organization Name')} {...register('name')} />
@@ -580,6 +574,7 @@ export function OrganizationPage() {
         open={newOrgModal}
         onClose={() => {
           setNewOrgModal(false)
+          setCreateError(null)
           resetNewOrg()
         }}
         title={t('organizationPage.modal.newOrganization', 'New Organization')}
@@ -591,6 +586,7 @@ export function OrganizationPage() {
               type="button"
               onClick={() => {
                 setNewOrgModal(false)
+                setCreateError(null)
                 resetNewOrg()
               }}
             >
@@ -621,6 +617,11 @@ export function OrganizationPage() {
           {newOrgErrors.slug && <span className="text-xs text-[var(--color-error)]">{newOrgErrors.slug.message}</span>}
           <Input label={t('organizationPage.form.domainOptional', 'Domain (optional)')} placeholder={t('organizationPage.form.domainPlaceholder', 'e.g. acme.com')} {...registerNewOrg('domain')} />
           {newOrgErrors.domain && <span className="text-xs text-[var(--color-error)]">{newOrgErrors.domain.message}</span>}
+          {createError && (
+            <p role="alert" className="m-0 text-xs text-[var(--color-error)]">
+              {createError}
+            </p>
+          )}
         </div>
       </Modal>
 

@@ -7,6 +7,7 @@ import { Input } from "../../../components/ui/input";
 import { Select } from "../../../components/ui/select";
 import { Checkbox } from "../../../components/ui/checkbox";
 import { useRegisterUpgradeBundle } from "../../stack/api/stack-api";
+import { apiErrorMessage } from "../utils/api-error-message";
 import type {
   RegisterUpgradeBundleInput,
   UpgradeBundle,
@@ -158,14 +159,6 @@ export function toRegisterInput(form: FormState): RegisterUpgradeBundleInput {
     rehearsal_confirmed:
       form.status === "verified" ? form.rehearsal_confirmed : false,
   };
-}
-
-export function apiErrorMessage(error: unknown): string {
-  const e = error as {
-    response?: { data?: { error?: { message?: string } } };
-    message?: string;
-  } | null;
-  return e?.response?.data?.error?.message || e?.message || "";
 }
 
 interface Props {

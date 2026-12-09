@@ -32,11 +32,12 @@ Nullus 는 인증 모드가 둘입니다. **운영에서는 반드시 `oidc` 를
 | `session` (기본값) | 그 밖의 값 | **개발 전용** |
 
 !!! danger "session 모드는 인증이 아닙니다"
-    `session` 모드에서 로그인 화면은 브라우저 안에 들어 있는 테스트 계정 표와
-    비밀번호를 맞춰 보고, 서버에 묻지 않습니다. 서버 쪽도 `X-User-ID` ·
-    `X-User-Role` 헤더를 **그대로 믿습니다.** 즉 아무나 원하는 역할을 주장할 수
-    있습니다. 기본값이 `session` 이므로, 운영 배포에서는 `auth.mode` 를 `oidc` 로
-    바꾸고 프런트의 `authMode` 도 같이 맞춰야 합니다.
+    `session` 모드에서 서버는 `X-User-ID` · `X-User-Role` 헤더를 **그대로 믿습니다.**
+    즉 아무나 원하는 역할을 주장할 수 있습니다. 로그인 화면은 개발 서버(`vite dev`)
+    에서만 브라우저 안의 시험 계정 표와 비밀번호를 맞춰 보고, 운영 빌드에서는 서버에
+    묻는 ID/PW 폼을 보입니다 — 그래도 서버가 헤더를 믿는 것은 같습니다. 기본값이
+    `session` 이므로, 운영 배포에서는 `auth.mode` 를 `oidc` 로 바꾸고 프런트의
+    `authMode` 도 같이 맞춰야 합니다.
 
 !!! danger "development 모드는 권한 검사를 전부 끕니다"
     `server.mode` 가 `development` 면 인증 미들웨어와 모든 `RequireRole` 가

@@ -22,6 +22,7 @@ import { PageHeader } from '../../../components/layout/page-header'
 import { SearchInput } from '../../../components/ui/search-input'
 import { tableHeadRowClass, thClass } from '../../../components/shared/table-chrome'
 import { Badge } from '../../../components/ui/badge'
+import { apiErrorMessage } from '../utils/api-error-message'
 
 type ActiveRoleTab = 'all' | MemberRole
 
@@ -179,11 +180,6 @@ const INVITE_USER_DEFAULTS: InviteUserFormData = {
 }
 
 
-const MOCK_INVITES: InviteLink[] = [
-  { token: 'inv-1', role: 'devops', expiresAt: '2026-04-01T00:00:00Z', status: 'active' },
-  { token: 'inv-2', role: 'developer', expiresAt: '2026-03-10T00:00:00Z', status: 'expired' },
-]
-
 const EXPIRY_OPTIONS = [
   { value: 1, label: '1 day' },
   { value: 3, label: '3 days' },
@@ -206,9 +202,7 @@ export function UserManagementPage() {
   const { data: inviteLinksData } = useInviteLinks(ORG_ID)
   const revokeInviteLink = useRevokeInviteLink(ORG_ID)
 
-  const inviteLinks: InviteLink[] = (inviteLinksData?.items ?? []).length > 0
-    ? inviteLinksData!.items
-    : MOCK_INVITES
+  const inviteLinks: InviteLink[] = inviteLinksData?.items ?? []
 
   const [activeMainTab, setActiveMainTab] = useState<'roles' | 'users'>('users')
   const [activeRoleTab, setActiveRoleTab] = useState<ActiveRoleTab>('all')
@@ -218,6 +212,7 @@ export function UserManagementPage() {
   const [inviteLinkModal, setInviteLinkModal] = useState(false)
   const [inviteLinkRole, setInviteLinkRole] = useState<MemberRole>('developer')
   const [inviteLinkExpiry, setInviteLinkExpiry] = useState(7)
+  const [inviteLinkError, setInviteLinkError] = useState<string | null>(null)
   const [revokeToken, setRevokeToken] = useState<string | null>(null)
   const [menuAccessOverrides, setMenuAccessOverrides] = useState<
     Partial<Record<MemberRole, Record<string, 'View' | 'Edit'>>>
@@ -371,18 +366,27 @@ export function UserManagementPage() {
   }
 
   const handleGenerateLink = () => {
+    setInviteLinkError(null)
     createInviteLink.mutate(
       { role: inviteLinkRole, expiresInDays: inviteLinkExpiry },
       {
         onSuccess: async (data) => {
-          const inviteURL = data.url ?? `${window.location.origin}/invite/${data.token}`
+          // 서버의 초대 엔드포인트는 아직 자리막음이라 빈 토큰으로 응답한다. 복사할 링크가 없다.
+          if (!data.url && !data.token) {
+            setInviteLinkError(
+              t('userManagementPage.errors.inviteLinkUnavailable', "Invite links aren't available on this server yet."),
+            )
+            return
+          }
+          const inviteURL = data.url || `${window.location.origin}/invite/${data.token}`
           await navigator.clipboard.writeText(inviteURL)
           handleCloseInviteLinkModal()
         },
-        onError: async () => {
-          const mockToken = `inv-${Date.now()}`
-          await navigator.clipboard.writeText(`${window.location.origin}/invite/${mockToken}`)
-          handleCloseInviteLinkModal()
+        // 실패하면 창을 닫지 않고 이유를 보인다. 복사할 링크가 없다.
+        onError: (error) => {
+          const detail = apiErrorMessage(error)
+          const base = t('userManagementPage.errors.inviteLinkFailed', "Couldn't create the invite link.")
+          setInviteLinkError(detail ? `${base} ${detail}` : base)
         },
       }
     )
@@ -390,6 +394,7 @@ export function UserManagementPage() {
 
   const handleCloseInviteLinkModal = () => {
     setInviteLinkModal(false)
+    setInviteLinkError(null)
     setInviteLinkRole('developer')
     setInviteLinkExpiry(7)
   }
@@ -858,6 +863,11 @@ export function UserManagementPage() {
               <option key={opt.value} value={opt.value}>{opt.label}</option>
             ))}
           </Select>
+          {inviteLinkError && (
+            <p role="alert" className="m-0 text-xs text-[var(--color-error)]">
+              {inviteLinkError}
+            </p>
+          )}
         </div>
       </Modal>
 
