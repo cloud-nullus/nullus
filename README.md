@@ -75,13 +75,15 @@ Mock Auth(`up --auth=none` 으로 띄웠을 때, 웹에서 바로 로그인):
 | DevOps | devops@nullus.dev | devops123 | /stack/templates |
 | Developer | developer@nullus.dev | developer123 | /cicd/developer-deploy |
 
-Keycloak OIDC(기본값 `--auth=keycloak`, 웹 로그인이 Keycloak 으로 넘어감):
+Keycloak OIDC(기본값 `--auth=keycloak`, 웹 로그인이 Keycloak 으로 넘어감) — **로컬 개발 전용** 시험 계정입니다. `runbook_local.sh up` 이 `KEYCLOAK_TEST_USERS=true` 로 `scripts/setup-keycloak.sh` 를 돌려 만듭니다:
 
 | 역할 | 이메일 | 비밀번호 |
 |------|--------|----------|
 | Admin | admin@nullus.io | nullus123! |
 | DevOps | devops@nullus.io | nullus123! |
 | Developer | dev@nullus.io | nullus123! |
+
+배포 환경(zadara·에어갭)에서 `setup-keycloak.sh` 를 돌리면 이 계정들은 생기지 않습니다. 첫 관리자 `admin@nullus.io` 하나만, 설치마다 다른 일회용 비밀번호(`KEYCLOAK_INITIAL_ADMIN_PASSWORD` 또는 무작위 생성 후 한 번 출력)로 만들고 첫 로그인 때 바꾸게 합니다.
 
 로컬 인프라:
 

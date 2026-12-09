@@ -11,7 +11,25 @@ AUDIENCE_MAPPER_NAME="nullus-app-audience"
 ORG_MAPPER_NAME="nullus-org-id"
 # 시드 마이그레이션이 만드는 조직 (internal/shared/domain.SeededDefaultOrgID 와 동일)
 ORG_ID="${NULLUS_DEFAULT_ORG_ID:-11111111-1111-1111-1111-111111111111}"
-DEFAULT_PASSWORD="${KEYCLOAK_TEST_USER_PASSWORD:-nullus123!}"
+# 계정을 두 방식으로 만든다.
+#
+#   KEYCLOAK_TEST_USERS=true|1  로컬 개발 전용. admin@·devops@·dev@ 세 계정을 같은
+#                               비밀번호(KEYCLOAK_TEST_USER_PASSWORD, 기본 nullus123!)로
+#                               만든다. 이 비밀번호는 README 에 공개돼 있다 —
+#                               runbook_local.sh 와 스모크 스크립트만 켠다.
+#   그 밖(기본값)               배포용. admin@nullus.io 하나만 만든다. 비밀번호는
+#                               KEYCLOAK_INITIAL_ADMIN_PASSWORD, 없으면 설치마다
+#                               무작위로 만들고, 첫 로그인 때 바꾸게 한다(temporary).
+#
+# 이 스크립트는 zadara 배포(deploy/csp/zadara/setup-keycloak-realm.sh)와 에어갭 설치
+# 안내가 그대로 부른다. 기본값이 시험 계정이면 공개된 비밀번호로 관리자가 생긴다.
+TEST_USERS="${KEYCLOAK_TEST_USERS:-false}"
+TEST_USER_PASSWORD="${KEYCLOAK_TEST_USER_PASSWORD:-nullus123!}"
+INITIAL_ADMIN_PASSWORD="${KEYCLOAK_INITIAL_ADMIN_PASSWORD:-}"
+INITIAL_ADMIN_USER="admin@nullus.io"
+# ensure_user_with_role 이 방금 계정을 새로 만들었는지. 무작위 비밀번호를 보여 줄지
+# 정할 때 쓴다 — 이미 있던 계정의 비밀번호는 바꾸지 않으므로 보여 줄 것도 없다.
+USER_CREATED=false
 # 로그인 화면 테마. 테마를 마운트하지 않은 환경에서는 keycloak 으로 되돌린다.
 LOGIN_THEME="${KEYCLOAK_LOGIN_THEME:-nullus}"
 # 로그인 화면 언어. i18n 을 켜지 않으면 테마의 messages_ko 가 무시되고 화면이
@@ -91,22 +109,24 @@ auth_get() {
   curl -sS -H "Authorization: Bearer ${ADMIN_TOKEN}" "${KEYCLOAK_URL}${path}"
 }
 
+# 본문은 표준입력으로 넘긴다. -d "$body" 로 넘기면 사용자 비밀번호·클라이언트
+# 시크릿이 curl 명령줄에 실려 실행되는 동안 ps 로 보인다.
 auth_post() {
   local path="$1"
   local body="$2"
-  curl -sS -o /dev/null -w "%{http_code}" -X POST \
+  printf '%s' "$body" | curl -sS -o /dev/null -w "%{http_code}" -X POST \
     -H "Authorization: Bearer ${ADMIN_TOKEN}" \
     -H "Content-Type: application/json" \
-    -d "$body" "${KEYCLOAK_URL}${path}"
+    --data-binary @- "${KEYCLOAK_URL}${path}"
 }
 
 auth_put() {
   local path="$1"
   local body="$2"
-  curl -sS -o /dev/null -w "%{http_code}" -X PUT \
+  printf '%s' "$body" | curl -sS -o /dev/null -w "%{http_code}" -X PUT \
     -H "Authorization: Bearer ${ADMIN_TOKEN}" \
     -H "Content-Type: application/json" \
-    -d "$body" "${KEYCLOAK_URL}${path}"
+    --data-binary @- "${KEYCLOAK_URL}${path}"
 }
 
 lookup_first_id() {
@@ -324,79 +344,160 @@ urlencode() {
   python3 -c 'import sys,urllib.parse; print(urllib.parse.quote(sys.argv[1], safe=""))' "$1"
 }
 
+# user_payload <create|update> <username> <first_name> <last_name> [<password> <temporary>]
+#
+# 사용자 표현을 json.dumps 로 만든다. 운영자가 준 비밀번호에 따옴표·역슬래시가
+# 들어 있어도 JSON 이 깨지지 않는다. 비밀번호는 python 인자 대신 환경변수로
+# 넘긴다 — 인자는 실행되는 동안 ps 로 보인다.
+user_payload() {
+  NULLUS_KC_USER_PASSWORD="${5:-}" NULLUS_KC_USER_PASSWORD_TEMPORARY="${6:-false}" \
+    python3 -c '
+import json, os, sys
+mode, username, first_name, last_name, org_id = sys.argv[1:6]
+body = {
+    "email": username,
+    "emailVerified": True,
+    "enabled": True,
+    "firstName": first_name,
+    "lastName": last_name,
+    "attributes": {"org_id": [org_id]},
+}
+if mode == "create":
+    body["username"] = username
+    body["credentials"] = [{
+        "type": "password",
+        "value": os.environ["NULLUS_KC_USER_PASSWORD"],
+        "temporary": os.environ["NULLUS_KC_USER_PASSWORD_TEMPORARY"] == "true",
+    }]
+print(json.dumps(body))
+' "$1" "$2" "$3" "$4" "$ORG_ID"
+}
+
+# ensure_user_with_role <username> <role> <first_name> <last_name> <password> <temporary>
+#
+# 계정이 없으면 비밀번호와 함께 만들고, 있으면 프로필만 갱신한다. 이미 있는 계정의
+# 비밀번호는 바꾸지 않는다 — 운영자가 바꿔 둔 비밀번호를 재실행이 되돌리면 안 된다.
+# 새로 만들었는지는 USER_CREATED 에 남긴다.
 ensure_user_with_role() {
-   local username="$1"
-   local role="$2"
-   local first_name="${3:-}"
-   local last_name="${4:-}"
+  local username="$1"
+  local role="$2"
+  local first_name="${3:-}"
+  local last_name="${4:-}"
+  local password="${5:-}"
+  local temporary="${6:-false}"
 
-   local users_json
-   users_json=$(auth_get "/admin/realms/${REALM}/users?username=$(urlencode "$username")")
-   local user_id
-   user_id=$(lookup_first_id "$users_json")
+  USER_CREATED=false
+  local users_json
+  users_json=$(auth_get "/admin/realms/${REALM}/users?username=$(urlencode "$username")")
+  local user_id
+  user_id=$(lookup_first_id "$users_json")
 
-   if [[ -z "$user_id" ]]; then
-     local user_payload
-     user_payload=$(cat <<EOF
-{
-  "username": "${username}",
-  "email": "${username}",
-  "firstName": "${first_name}",
-  "lastName": "${last_name}",
-  "enabled": true,
-  "emailVerified": true,
-  "attributes": {
-    "org_id": ["${ORG_ID}"]
-  },
-  "credentials": [
-    {
-      "type": "password",
-      "value": "${DEFAULT_PASSWORD}",
-      "temporary": false
-    }
-  ]
+  if [[ -z "$user_id" ]]; then
+    if [[ -z "$password" ]]; then
+      echo "no password given for new user ${username}" >&2
+      exit 1
+    fi
+    local create_payload create_status
+    create_payload=$(user_payload create "$username" "$first_name" "$last_name" "$password" "$temporary")
+    create_status=$(auth_post "/admin/realms/${REALM}/users" "$create_payload")
+    if [[ "$create_status" != "201" ]]; then
+      echo "failed to create user ${username} (HTTP ${create_status})" >&2
+      exit 1
+    fi
+    USER_CREATED=true
+    users_json=$(auth_get "/admin/realms/${REALM}/users?username=$(urlencode "$username")")
+    user_id=$(lookup_first_id "$users_json")
+  else
+    # 기존 사용자 갱신. PUT 은 표현을 통째로 교체하므로 **유지해야 할 필드를 모두
+    # 다시 보내야 한다**. email 을 빠뜨리면 재실행할 때마다 지워지고, API 는 토큰의
+    # email 클레임으로 사용자를 찾으므로 로그인 후 조회가 깨진다.
+    # credentials 는 싣지 않는다 — 비밀번호는 그대로 둔다.
+    local update_payload
+    update_payload=$(user_payload update "$username" "$first_name" "$last_name")
+    auth_put "/admin/realms/${REALM}/users/${user_id}" "$update_payload" >/dev/null
+  fi
+
+  # Check if role is already assigned
+  local user_roles_json
+  user_roles_json=$(auth_get "/admin/realms/${REALM}/users/${user_id}/role-mappings/realm")
+  if echo "$user_roles_json" | grep -q "\"name\":\"${role}\""; then
+    return
+  fi
+
+  local role_json
+  role_json=$(auth_get "/admin/realms/${REALM}/roles/${role}")
+  local mapping_status
+  mapping_status=$(auth_post "/admin/realms/${REALM}/users/${user_id}/role-mappings/realm" "[$role_json]")
+  if [[ "$mapping_status" != "204" ]]; then
+    echo "failed to assign role ${role} to ${username}" >&2
+    exit 1
+  fi
 }
-EOF
-)
-     auth_post "/admin/realms/${REALM}/users" "$user_payload" >/dev/null
-     users_json=$(auth_get "/admin/realms/${REALM}/users?username=$(urlencode "$username")")
-     user_id=$(lookup_first_id "$users_json")
-   else
-     # 기존 사용자 갱신. PUT 은 표현을 통째로 교체하므로 **유지해야 할 필드를 모두
-     # 다시 보내야 한다**. email 을 빠뜨리면 재실행할 때마다 지워지고, API 는 토큰의
-     # email 클레임으로 사용자를 찾으므로 로그인 후 조회가 깨진다.
-     local update_payload
-     update_payload=$(cat <<EOF
-{
-  "email": "${username}",
-  "emailVerified": true,
-  "enabled": true,
-  "firstName": "${first_name}",
-  "lastName": "${last_name}",
-  "attributes": {
-    "org_id": ["${ORG_ID}"]
-  }
+
+is_enabled() {
+  case "${1:-}" in
+    true|1) return 0 ;;
+    *) return 1 ;;
+  esac
 }
+
+# 로컬 개발 시험 계정 세 개. 비밀번호는 README 에 공개돼 있다.
+ensure_test_users() {
+  echo "  [keycloak] 로컬 개발 시험 계정을 만듭니다 (KEYCLOAK_TEST_USERS) — 배포에서는 켜지 마세요."
+  ensure_user_with_role admin@nullus.io admin Admin User "$TEST_USER_PASSWORD" false
+  ensure_user_with_role devops@nullus.io devops Devops User "$TEST_USER_PASSWORD" false
+  ensure_user_with_role dev@nullus.io developer Dev User "$TEST_USER_PASSWORD" false
+}
+
+# 배포용 첫 관리자 하나. 비밀번호는 운영자가 주거나 설치마다 무작위로 만들고,
+# 어느 쪽이든 첫 로그인 때 바꾸게 한다(temporary).
+ensure_initial_admin() {
+  local password="$INITIAL_ADMIN_PASSWORD"
+  local generated=false
+  if [[ -z "$password" ]]; then
+    password=$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')
+    generated=true
+  fi
+
+  ensure_user_with_role "$INITIAL_ADMIN_USER" admin Admin User "$password" true
+
+  if [[ "$USER_CREATED" != true ]]; then
+    echo "  [keycloak] ${INITIAL_ADMIN_USER} 가 이미 있어 비밀번호를 바꾸지 않았습니다."
+    echo "             예전 스크립트로 만든 계정이면 공개된 시험 비밀번호(nullus123!)일 수 있습니다 — 직접 바꾸세요."
+    return
+  fi
+
+  if [[ "$generated" != true ]]; then
+    # 운영자가 준 비밀번호는 이미 알고 있으므로 출력하지 않는다.
+    echo "  [keycloak] ${INITIAL_ADMIN_USER} 를 KEYCLOAK_INITIAL_ADMIN_PASSWORD 로 만들었습니다 (첫 로그인 때 변경)."
+    return
+  fi
+
+  # 무작위 비밀번호는 여기서 한 번만 보여 준다. 어디에도 저장하지 않으므로 다시
+  # 볼 방법이 없다 — 잃어버리면 Keycloak 관리 콘솔에서 재설정한다.
+  cat <<EOF
+
+  ================================================================
+  Keycloak 첫 관리자 계정을 만들었습니다 (realm ${REALM})
+    사용자    ${INITIAL_ADMIN_USER}
+    비밀번호  ${password}
+  이 비밀번호는 다시 표시되지 않습니다 — 지금 안전한 곳에 옮겨 두세요.
+  첫 로그인 때 새 비밀번호로 바꾸라고 요구합니다.
+  ================================================================
+
 EOF
-)
-     auth_put "/admin/realms/${REALM}/users/${user_id}" "$update_payload" >/dev/null
-   fi
+}
 
-   # Check if role is already assigned
-   local user_roles_json
-   user_roles_json=$(auth_get "/admin/realms/${REALM}/users/${user_id}/role-mappings/realm")
-   if echo "$user_roles_json" | grep -q "\"name\":\"${role}\""; then
-     return
-   fi
-
-   local role_json
-   role_json=$(auth_get "/admin/realms/${REALM}/roles/${role}")
-   local mapping_status
-   mapping_status=$(auth_post "/admin/realms/${REALM}/users/${user_id}/role-mappings/realm" "[$role_json]")
-   if [[ "$mapping_status" != "204" ]]; then
-     echo "failed to assign role ${role} to ${username}" >&2
-     exit 1
-   fi
+# 예전 스크립트는 배포에도 시험 계정을 만들었다. 누가 쓰고 있을지 모르니 지우지
+# 않고 알리기만 한다.
+warn_leftover_test_users() {
+  local username users_json
+  for username in devops@nullus.io dev@nullus.io; do
+    users_json=$(auth_get "/admin/realms/${REALM}/users?username=$(urlencode "$username")")
+    if [[ -n "$(lookup_first_id "$users_json")" ]]; then
+      echo "  [keycloak] 경고: 시험 계정 ${username} 가 남아 있습니다. 공개된 비밀번호(nullus123!)일 수 있으니 바꾸거나 지우세요." >&2
+    fi
+  done
 }
 
 # Dev fixed client secrets — used by smoke tests and local OSS containers.
@@ -463,9 +564,12 @@ ensure_role admin
 ensure_role devops
 ensure_role developer
 
-ensure_user_with_role admin@nullus.io admin Admin User
-ensure_user_with_role devops@nullus.io devops Devops User
-ensure_user_with_role dev@nullus.io developer Dev User
+if is_enabled "$TEST_USERS"; then
+  ensure_test_users
+else
+  ensure_initial_admin
+  warn_leftover_test_users
+fi
 
 echo "Registering OSS confidential clients (grafana / argocd / harbor)..."
 

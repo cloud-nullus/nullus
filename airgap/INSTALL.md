@@ -109,6 +109,11 @@ kubectl port-forward -n nullus-auth svc/keycloak 8180:80
 # Realm 'nullus' 생성: scripts/setup-keycloak.sh 또는 admin UI
 ```
 
+`scripts/setup-keycloak.sh` 는 계정을 첫 관리자 `admin@nullus.io` 하나만 만든다.
+비밀번호는 `KEYCLOAK_INITIAL_ADMIN_PASSWORD` 로 주거나, 주지 않으면 무작위로 만들어 실행
+출력에 한 번만 보여 준다. 어느 쪽이든 첫 로그인 때 바꾸라고 요구한다. 시험 계정
+(`KEYCLOAK_TEST_USERS=true`, 비밀번호 `nullus123!`)은 로컬 개발 전용이라 켜지 않는다.
+
 웹 UI 접근:
 
 ```bash

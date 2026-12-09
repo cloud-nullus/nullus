@@ -88,6 +88,8 @@ log "Grafana OK (${WAIT}s)"
 
 # ── 4. Keycloak realm + grafana client + 테스트 유저 등록 ─────────────────────
 log "setup-keycloak.sh 실행..."
+# 로컬 시험 계정(TEST_USER · TEST_PASS)으로 토큰을 받으므로 시험 계정 모드를 켠다.
+KEYCLOAK_TEST_USERS=true \
 KEYCLOAK_URL="${KC_INTERNAL}" \
 KEYCLOAK_ADMIN_USER=admin \
 KEYCLOAK_ADMIN_PASSWORD=admin \

@@ -36,7 +36,7 @@ API_ENV_FILE="${NULLUS_API_ENV_FILE:-$HOME/.nullus-api.env}"
 # KC_BOOTSTRAP_ADMIN_USERNAME / KC_BOOTSTRAP_ADMIN_PASSWORD 와 같아야 한다.
 KEYCLOAK_ADMIN_USER="${KEYCLOAK_ADMIN_USER:-admin}"
 KEYCLOAK_ADMIN_PASSWORD="${KEYCLOAK_ADMIN_PASSWORD:-admin}"
-# setup-keycloak.sh 가 테스트 유저에게 심는 비밀번호. 요약 출력에만 쓴다.
+# setup-keycloak.sh 가 시험 계정(KEYCLOAK_TEST_USERS=true)에 심는 비밀번호. 요약 출력에만 쓴다.
 DEFAULT_KC_PASSWORD_HINT="${KEYCLOAK_TEST_USER_PASSWORD:-nullus123!}"
 
 # NULLUS_LOCAL_DOMAIN 을 주면 포털·API·설치되는 도구가 모두 같은 Keycloak 주소를
@@ -310,7 +310,7 @@ Test Accounts (Frontend mock auth, development mode):
   devops@nullus.dev    / devops123      (devops)
   developer@nullus.dev / developer123   (developer)
 
-Test Accounts (Keycloak OIDC, production mode):
+Test Accounts (local Keycloak OIDC, --auth=keycloak — local dev only):
   admin@nullus.io      / nullus123!     (admin)
   devops@nullus.io     / nullus123!     (devops)
   dev@nullus.io        / nullus123!     (developer)
@@ -804,7 +804,7 @@ do_info() {
   echo "  devops@nullus.dev            devops123       devops"
   echo "  developer@nullus.dev         developer123    developer"
   echo ""
-  echo -e "${BOLD}  Test Accounts (Keycloak OIDC, production mode)${NC}"
+  echo -e "${BOLD}  Test Accounts (local Keycloak OIDC — local dev only)${NC}"
   echo "  ──────────────────────────────────────────────────────────────────"
   echo "  Email                        Password        Role"
   echo "  ──────────────────────────────────────────────────────────────────"
@@ -944,12 +944,15 @@ do_up() {
     if wait_for_http "http://localhost:${KEYCLOAK_PORT}" 60 2; then
       echo "[nullus] keycloak is ready, running realm setup..."
       keycloak_relax_ssl master
-      if "$PROJECT_ROOT/scripts/setup-keycloak.sh"; then
+      # 시험 계정 세 개(admin@·devops@·dev@, nullus123!)는 로컬 개발에서만 만든다.
+      # 스크립트 기본값은 배포용(첫 관리자 하나 · 일회용 비밀번호)이라 여기서 켠다 —
+      # 스모크·e2e·시연 녹화가 이 계정으로 로그인한다.
+      if KEYCLOAK_TEST_USERS=true "$PROJECT_ROOT/scripts/setup-keycloak.sh"; then
         # nullus realm 은 setup 이 만든 뒤에야 존재하므로 생성 후 별도로 해제한다
         # (해제 전에는 호스트에서 direct grant 토큰 요청이 실패한다).
         keycloak_relax_ssl nullus
       else
-        echo "[nullus] keycloak realm setup failed (non-blocking, run scripts/setup-keycloak.sh manually)"
+        echo "[nullus] keycloak realm setup failed (non-blocking, run KEYCLOAK_TEST_USERS=true scripts/setup-keycloak.sh manually)"
       fi
     else
       echo "[nullus] keycloak did not start (non-blocking, continuing...)"

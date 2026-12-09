@@ -23,7 +23,7 @@
 | API | http://localhost:8090 (`API_PORT`), 헬스 `/health` | `scripts/runbook_local.sh:16` |
 | Keycloak | http://localhost:8180 (`KEYCLOAK_PORT`), admin / admin | `scripts/runbook_local.sh:22` |
 | Keycloak realm / client | `nullus` / `nullus-app` (public, PKCE S256, redirect `http://localhost:5173/*`) | `scripts/setup-keycloak.sh` |
-| OIDC 테스트 계정 | admin@nullus.io / devops@nullus.io / dev@nullus.io — 비밀번호 공통 `nullus123!` | `scripts/setup-keycloak.sh` |
+| OIDC 테스트 계정 | admin@nullus.io / devops@nullus.io / dev@nullus.io — 비밀번호 공통 `nullus123!` | `scripts/setup-keycloak.sh` (`KEYCLOAK_TEST_USERS=true` 일 때만 — runbook 이 켠다) |
 | 프론트 mock 계정 (`--auth=none`용) | admin@nullus.dev / admin123 등 | `usage()` 출력 |
 | Authentik | http://localhost:9090 (`AUTHENTIK_PORT`) | `scripts/runbook_local.sh:28` |
 | 기타 인프라 | PostgreSQL 5433, Redis 6380, MinIO 9000/9001 | `scripts/runbook_local.sh:18-21` |
@@ -50,7 +50,7 @@
 |---|---|
 | `./scripts/runbook_local.sh up --auth=keycloak` | ① `starting docker infra (postgres redis minio keycloak) [auth=keycloak]...` — **provider가 인프라 구성에 반영됨** ② `waiting for keycloak...` → `keycloak is ready, running realm setup...` → `Keycloak realm 'nullus' configured.` — **realm 자동 셋업** ③ 요약 박스에 `Keycloak      http://localhost:8180  (admin/admin)` ④ `wrote web/.env.development.local (VITE_AUTH_MODE=oidc, provider=keycloak)` — **프런트가 자동으로 OIDC 모드로 전환됨** ⑤ 요약에 `Web auth      OIDC (web/.env.development.local 자동 생성됨)` 과 `SSO 프로비저닝  ON` |
 
-실패 시 확인: `keycloak realm setup failed (non-blocking...)`가 뜨면 Keycloak 기동 지연 — `scripts/setup-keycloak.sh` 수동 재실행. API 실패는 `.runbook-logs/api.log`.
+실패 시 확인: `keycloak realm setup failed (non-blocking...)`가 뜨면 Keycloak 기동 지연 — `KEYCLOAK_TEST_USERS=true scripts/setup-keycloak.sh` 수동 재실행(이 값을 빼면 시험 계정 대신 일회용 비밀번호의 관리자 하나만 생긴다). API 실패는 `.runbook-logs/api.log`.
 
 ### S2. Keycloak 화면/헬스 + realm 자동 셋업 확인
 

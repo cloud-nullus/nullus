@@ -269,9 +269,26 @@ cd ~/nullus
 "업스트림 스크립트를 찾지 못했습니다" 오류가 난다(§5 전송 시 `scripts/` 포함 확인).
 
 realm `nullus`, client `nullus-app`(public, redirectUris `https://nullus.io/*`,
-`http://localhost:5173/*`), 기본 계정 admin@nullus.io/devops@nullus.io/dev@nullus.io
-비밀번호 `nullus123!`(`KEYCLOAK_TEST_USER_PASSWORD` 환경변수로 지정 가능 — 운영 전환 시
-반드시 변경).
+`http://localhost:5173/*`)을 만든다.
+
+계정은 첫 관리자 `admin@nullus.io`(admin 롤) **하나만** 만든다. 비밀번호는 설치마다 다르다.
+
+- `KEYCLOAK_INITIAL_ADMIN_PASSWORD` 를 주면 그 값을 쓰고 출력하지 않는다.
+- 주지 않으면 무작위로 만들어 실행 출력에 **한 번만** 보여 준다. 어디에도 저장하지
+  않으므로 바로 옮겨 둔다(잃어버리면 Keycloak 관리 콘솔에서 재설정).
+- 어느 쪽이든 임시 비밀번호라 첫 로그인 때 새 비밀번호로 바꾸라고 요구한다.
+
+```bash
+# 비밀번호를 직접 정하려면 (값이 셸 기록에 남지 않게 read 로 받는다)
+read -rs KEYCLOAK_INITIAL_ADMIN_PASSWORD && export KEYCLOAK_INITIAL_ADMIN_PASSWORD
+./scripts/setup-keycloak-realm.sh setup
+unset KEYCLOAK_INITIAL_ADMIN_PASSWORD
+```
+
+`devops@`·`dev@` 시험 계정과 공개된 비밀번호 `nullus123!` 은 로컬 개발(`runbook_local.sh`)
+전용이라 배포에는 만들지 않는다. 이미 있는 계정은 다시 돌려도 비밀번호를 바꾸지 않는다 —
+예전 스크립트로 realm 을 만든 환경은 세 계정이 `nullus123!` 로 남아 있으니 직접 바꾸거나
+지운다(스크립트가 남은 시험 계정을 경고로 알려 준다).
 
 ## 7. ghcr 패키지 접근 (참고)
 
