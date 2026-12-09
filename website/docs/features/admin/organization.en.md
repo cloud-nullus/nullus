@@ -49,8 +49,8 @@ The read API resolves the organization in this order.
 3. The signed-in user's organization
 4. **The first organization in the table**
 
-The frontend sends a fixed `X-Org-ID`
-(see the [Admin overview](index.md)).
+With OIDC sign-in, the frontend sends the token's organization as `X-Org-ID` — the seeded
+organization when the token has no organization claim (see the [Admin overview](index.md)).
 
 ## APIs it calls
 
