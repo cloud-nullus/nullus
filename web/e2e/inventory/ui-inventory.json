@@ -3105,10 +3105,6 @@
       "labels": [
         "Deployment Logs",
         "Health Check",
-        "Helm Install",
-        "K8s Rollout",
-        "Pre-flight",
-        "Snapshot",
         "Stack List"
       ],
       "columns": [],

@@ -33,9 +33,11 @@ The **New Organization** dialog creates a new organization.
     `active` and `inactive`). And **no code reads the organization status to block
     access** — switching it to inactive does nothing.
 
-!!! danger "A failed save looks like a success"
-    If the update request fails, the screen silently changes **only the in-browser
-    state**. After a refresh, the old values are back. Refresh once after saving to confirm.
+!!! note "A failed save or create shows the reason"
+    If saving fails, "Couldn't save the organization." and the server's reason appear
+    under **Save Changes**. If creating a new organization fails, "Couldn't create the
+    organization." and the reason appear inside that dialog. The dialog stays open, and no
+    organization is added to the screen alone.
 
 !!! note "There is no screen for setting the default admin"
     The data model has a default admin field, but there is no UI or API to set it.

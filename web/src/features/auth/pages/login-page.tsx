@@ -21,6 +21,9 @@ type LoginFormData = z.infer<typeof loginSchema>
 // Must match the single local seed organization used by mock auth.
 const ORG_ID = '11111111-1111-1111-1111-111111111111'
 
+// 개발 서버(vite dev — 로컬 · e2e · 문서 캡처)에서만 쓰는 시험 계정이다. 비밀번호를 브라우저에서
+// 대조하므로 운영 번들에 실리면 안 된다 — LoginPage 가 import.meta.env.DEV 일 때만 이 폼을
+// 그리고, 운영 빌드에서는 그 분기와 함께 이 표가 번들에서 빠진다.
 const TEST_ACCOUNTS: Record<string, { password: string; user: User }> = {
   'admin@nullus.dev': {
     password: 'admin123',
@@ -154,7 +157,7 @@ function PasswordLoginForm() {
         <label htmlFor="password-email" className="text-xs font-medium text-[var(--color-text-secondary)]">
           Email
         </label>
-        <TextInput id="password-email" type="email" {...register('email')} placeholder="you@nullus.dev" />
+        <TextInput id="password-email" type="email" {...register('email')} placeholder="you@example.com" />
         {errors.email && <span className="text-xs text-[var(--color-error)]">{errors.email.message}</span>}
       </div>
 
@@ -278,7 +281,13 @@ export function LoginPage() {
           </p>
         </div>
 
-        {isOidcMode ? <OidcLoginContent /> : <MockLoginContent />}
+        {isOidcMode ? (
+          <OidcLoginContent />
+        ) : import.meta.env.DEV ? (
+          <MockLoginContent />
+        ) : (
+          <PasswordLoginForm />
+        )}
       </div>
     </div>
   )

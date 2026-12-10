@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeEach, vi } from 'vitest'
+import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest'
 import { fireEvent, screen } from '@testing-library/react'
 import { renderWithProviders } from '../../../__tests__/test-utils'
 import { LoginPage } from './login-page'
@@ -75,4 +75,28 @@ describe('LoginPage', () => {
     )
 		expect(mockNavigate).toHaveBeenCalledWith('/stack/templates')
 	})
+
+  // 시험 계정과 그 비밀번호는 개발 서버(vite dev · e2e · 문서 캡처)에서만 쓴다. 운영 빌드가
+  // OIDC 가 아닌 모드로 뜨면 서버가 비밀번호를 검증하는 폼을 보인다 — 브라우저에서 비밀번호를
+  // 대조하는 시험 계정 폼이 나가면 누구나 admin123 으로 관리자가 된다.
+  describe('outside the dev server', () => {
+    beforeEach(() => {
+      vi.stubEnv('DEV', false)
+    })
+    afterEach(() => {
+      vi.unstubAllEnvs()
+    })
+
+    it('hides the test accounts', () => {
+      renderWithProviders(<LoginPage />)
+      expect(screen.queryByText('Test Accounts')).toBeNull()
+      expect(screen.queryByText(/admin123/)).toBeNull()
+    })
+
+    it('shows the server-checked password form', () => {
+      renderWithProviders(<LoginPage />)
+      expect(screen.getByLabelText('Email').id).toBe('password-email')
+      expect(screen.getByLabelText('Email').getAttribute('placeholder')).not.toMatch(/nullus\.dev/)
+    })
+  })
 })

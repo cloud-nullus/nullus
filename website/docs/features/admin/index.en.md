@@ -32,11 +32,12 @@ Nullus has two authentication modes. **In production you must use `oidc`.**
 | `session` (default) | Any other value | **Development only** |
 
 !!! danger "session mode is not authentication"
-    In `session` mode, the login screen checks the password against a table of test
-    accounts bundled in the browser and never asks the server. The server side also
-    **trusts the `X-User-ID` and `X-User-Role` headers as is.** In other words, anyone
-    can claim any role. Because the default is `session`, a production deployment must
-    switch `auth.mode` to `oidc` and set the frontend's `authMode` to match.
+    In `session` mode, the server **trusts the `X-User-ID` and `X-User-Role` headers as
+    is.** In other words, anyone can claim any role. Only on the development server
+    (`vite dev`) does the login screen check the password against a table of test accounts
+    in the browser; a production build shows the ID/PW form that asks the server instead —
+    but the server still trusts the headers. Because the default is `session`, a production
+    deployment must switch `auth.mode` to `oidc` and set the frontend's `authMode` to match.
 
 !!! danger "development mode turns off every permission check"
     When `server.mode` is `development`, the authentication middleware and every
