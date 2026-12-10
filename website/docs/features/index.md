@@ -19,7 +19,7 @@
 | [스택 목록](stack/list.md) | `/stack/list` | <span class="role role-admin">admin</span> <span class="role role-devops">devops</span> | 설치된 스택과 상태·접속 정보를 본다 |
 | [스택 이력](stack/history.md) | `/stack/history` | <span class="role role-admin">admin</span> <span class="role role-devops">devops</span> | 스택 변경 내역을 비교하고 되돌린다 |
 | [스택 버전](stack/versions.md) | `/stack/version` | <span class="role role-admin">admin</span> <span class="role role-devops">devops</span> | 도구 버전 호환성 매트릭스를 본다 |
-| [스택 버전 관리](stack/versions.md#스택-버전-관리) | `/admin/stack-versions` | <span class="role role-admin">admin</span> | 호환성 매트릭스를 직접 등록·수정한다 |
+| [스택 버전 관리](stack/versions.md#스택-버전-관리) | `/admin/stack-versions` | <span class="role role-admin">admin</span> | 호환성 매트릭스(버전 카탈로그)를 보고 업그레이드 번들을 관리한다 |
 | [OSS 기본 리소스](stack/oss-defaults.md) | `/stack/oss-resource-default` | <span class="role role-admin">admin</span> <span class="role role-devops">devops</span> | 도구별 CPU·메모리 기본값을 조정한다 |
 
 ### CI/CD

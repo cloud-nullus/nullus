@@ -1,0 +1,103 @@
+# yaml-language-server: $schema=schema/versions.schema.json
+#
+# 설치 기준선 — Nullus 가 스택에 설치하는 차트 · 앱 버전.
+#
+# 지금(1단계)은 internal/stack/domain/connection.go 의 상수가 설치를 정하고, 이 파일은
+# 그 상수와 같아야 한다(TestVersions_MatchDomainConstants). 2단계에서 상수를 이 파일로부터
+# 만든다. 버전을 올릴 때는 상수와 이 파일을 같은 PR 에서 함께 고친다.
+#
+#   go_const      connection.go 상수 이름의 앞부분 — <go_const>ChartVersion · <go_const>AppVersion
+#   chart_version Helm 차트 버전
+#   app_version   그 차트가 실제로 세우는 제품 버전(차트의 appVersion 과 다를 수 있다)
+#   matrix_names  호환성 매트릭스(compatibility/*.yaml)에서 이 도구를 부르는 이름. 이 이름의
+#                 매트릭스 항목은 여기 버전과 같아야 한다(TestMatrices_DeclareInstallBaseline)
+tools:
+  gitlab:
+    # 차트 하나가 소스 저장소 · CI · 컨테이너 레지스트리를 함께 세운다.
+    go_const: GitLab
+    chart_version: "8.7.2"
+    app_version: "v17.7.0"
+    matrix_names: ["GitLab CE", "GitLab CI", "GitLab Registry"]
+  gitlab-runner:
+    # app_version 은 helper 이미지 태그(gitlab-runner-helper:arm64-v17.7.0)에 그대로 들어간다.
+    # 차트를 올릴 때 함께 올려야 한다 — 어긋나면 helper 를 받지 못해 모든 CI 잡이 멈춘다.
+    go_const: GitLabRunner
+    chart_version: "0.72.0"
+    app_version: "v17.7.0"
+  gitea:
+    go_const: Gitea
+    chart_version: "12.7.0"
+    app_version: "1.27.0"
+    matrix_names: ["Gitea"]
+  jenkins:
+    # Gitea multibranch 스캔에 쓰는 gitea 플러그인이 Jenkins 2.528.3 이상을 요구한다.
+    go_const: Jenkins
+    chart_version: "5.9.54"
+    app_version: "2.568.3"
+    matrix_names: ["Jenkins"]
+  harbor:
+    go_const: Harbor
+    chart_version: "1.15.0"
+    app_version: "2.11.0"
+    matrix_names: ["Harbor"]
+  nexus:
+    # 3.77.0 부터는 Community Edition EULA 가 제품 내장을 금지한다 — 그 아래로 둔다.
+    # 차트(64.2.0)의 appVersion 은 3.64.0 에 멈춰 있어 values 가 이미지 태그를 덮는다.
+    go_const: Nexus
+    chart_version: "64.2.0"
+    app_version: "3.76.1"
+    matrix_names: ["Nexus"]
+  minio:
+    go_const: MinIO
+    chart_version: "5.4.0"
+    app_version: "RELEASE.2024-12-18T13-15-44Z"
+    matrix_names: ["MinIO"]
+  seaweedfs:
+    # 오브젝트 스토리지의 다른 구현체. 앱 버전은 이미지 태그와 같다.
+    go_const: SeaweedFS
+    chart_version: "4.48.0"
+    app_version: "4.48"
+    matrix_names: ["SeaweedFS"]
+  argocd:
+    go_const: ArgoCD
+    chart_version: "7.7.16"
+    app_version: "v2.13.3"
+    matrix_names: ["Argo CD"]
+  prometheus:
+    # kube-prometheus-stack. app_version 은 차트 appVersion(prometheus-operator v0.80.0)이
+    # 아니라 실제로 서는 Prometheus 서버 버전이다 — 사용자가 알아야 하는 값은 그쪽이다.
+    go_const: Prometheus
+    chart_version: "69.3.0"
+    app_version: "v3.1.0"
+    matrix_names: ["Prometheus"]
+  prometheus-operator-crds:
+    # 위 차트의 operator(v0.80.0)와 같은 버전의 CRD. 모니터링 리소스를 만드는 단계보다 먼저 깐다.
+    go_const: PrometheusOperatorCRDs
+    chart_version: "18.0.0"
+  grafana:
+    go_const: Grafana
+    chart_version: "8.9.0"
+    app_version: "11.5.1"
+    matrix_names: ["Grafana"]
+  tempo:
+    go_const: Tempo
+    chart_version: "1.18.1"
+    app_version: "2.7.0"
+    matrix_names: ["Tempo"]
+  otel-collector:
+    go_const: OTelCollector
+    chart_version: "0.75.0"
+    app_version: "0.90.0"
+    matrix_names: ["OpenTelemetry Collector"]
+  trivy:
+    go_const: Trivy
+    chart_version: "0.26.0"
+    app_version: "0.74.0"
+    matrix_names: ["Trivy"]
+  sonarqube:
+    # app_version 은 실제로 깔리는 Community 빌드 번호다. 차트 appVersion(2026.5.2)은
+    # 유료 Server 판의 번호라 Community 를 고르면 깔리는 것과 다르다.
+    go_const: SonarQube
+    chart_version: "2026.5.1002"
+    app_version: "26.9.0.129388"
+    matrix_names: ["SonarQube"]

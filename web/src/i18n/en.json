@@ -2146,6 +2146,10 @@
         "done": "Upgrade bundle registered.",
         "failed": "Could not register the bundle."
       }
+    },
+    "catalog": {
+      "badge": "Catalog",
+      "readOnly": "This matrix comes from the version catalog and can't be edited here. To change it, open a pull request that edits:"
     }
   },
   "stackDeployment": {
