@@ -53,7 +53,10 @@ Nullus does not decide roles; it reads them from the token.
 The priority is admin → devops → **everything else is developer**. A token with no role
 claim silently becomes developer.
 
-!!! warning "The organization ID is hard-coded"
-    The frontend **hard-codes** the organization ID it sends as `X-Org-ID` to
-    `11111111-1111-1111-1111-111111111111`. Running multiple organizations does not
-    work through this path yet.
+!!! note "The organization comes from the token too"
+    With OIDC sign-in, the frontend sends the token's organization claim as `X-Org-ID`. It checks
+    `org_id` → `organization_id` → `organization` → `org`, in the same order as the server.
+    A token with no organization claim uses the seeded organization
+    `11111111-1111-1111-1111-111111111111` — the same value as the server's default
+    organization. Keycloak puts the user attribute `org_id` into the `org_id` claim of the
+    ID and access tokens.

@@ -27,9 +27,8 @@ import {
 } from './lib/oidc-recovery'
 import { currentReturnPath, signinArgs } from './lib/oidc-return-path'
 import { isOidcMode } from './lib/oidc-config'
+import { SEEDED_DEFAULT_ORG_ID, orgIdFromClaims } from './features/auth/org'
 import type { User } from './types'
-
-const ORG_ID = '11111111-1111-1111-1111-111111111111'
 
 function Splash({ text, children }: { text: string; children?: ReactNode }) {
   return (
@@ -74,7 +73,7 @@ class ErrorBoundary extends Component<{ children: ReactNode }, { error: Error | 
 }
 
 // OIDC 모드: react-oidc-context 사용자 → auth-store 브릿지 + 동기화 완료 전 렌더 차단
-function OidcGate({ children }: { children: ReactNode }) {
+export function OidcGate({ children }: { children: ReactNode }) {
   const auth = useAuth()
   const login = useAuthStore((s) => s.login)
   const logout = useAuthStore((s) => s.logout)
@@ -86,15 +85,20 @@ function OidcGate({ children }: { children: ReactNode }) {
   useEffect(() => {
     if (!auth.isAuthenticated || !auth.user) return
     const role = extractRoleFromOidc(auth.user)
+    // 조직은 토큰 클레임을 따른다 — 이 값이 모든 요청의 X-Org-ID·X-User-OrgID 로 실린다.
+    // 클레임이 없는 토큰은 서버와 같이 시드 조직을 쓴다. 빈 값을 보내면 핸들러마다
+    // "default-org" 나 첫 조직으로 제각각 채우므로 비워 두지 않는다.
+    // profile 은 ID 토큰 클레임이고, Keycloak 은 org_id 를 ID·액세스 토큰 모두에 싣는다.
     const user: User = {
       id: auth.user.profile.sub || '',
       name: (auth.user.profile.name || auth.user.profile.preferred_username || 'OIDC User') as string,
       email: (auth.user.profile.email || '') as string,
       role,
-      orgId: ORG_ID,
+      orgId: orgIdFromClaims(auth.user.profile) || SEEDED_DEFAULT_ORG_ID,
     }
     const st = useAuthStore.getState()
-    if (st.token === auth.user.access_token && st.user?.id === user.id) return
+    // 조직도 비교한다 — 배포 전 탭의 세션 저장소에는 같은 토큰에 시드 조직이 남아 있다.
+    if (st.token === auth.user.access_token && st.user?.id === user.id && st.user?.orgId === user.orgId) return
     login(user, auth.user.access_token)
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [auth.isAuthenticated, auth.user])
