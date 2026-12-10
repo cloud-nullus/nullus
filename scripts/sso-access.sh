@@ -65,7 +65,9 @@ ${c_ok}── Nullus SSO 접속 ────────────────
   OpenSrch http://opensearch.nullus.internal/
   Keycloak http://keycloak.nullus.internal/   (admin/admin)
 
-관리자 계정 : admin@nullus.io / nullus123!
+관리자 계정 : admin@nullus.io
+  비밀번호는 30-provision-sso.sh 가 계정을 만들 때 한 번 보여 준다(첫 로그인 때 변경).
+  KEYCLOAK_TEST_USERS=true 로 만든 리허설이면 nullus123!
 
 Ctrl+C 로 종료. 이 창은 켜둔 채 브라우저로 접속하세요.
 ${c_ok}────────────────────────────────────────────────────${c_rst}
