@@ -149,8 +149,11 @@ NAT gateway 1개, EIP 2개(NAT용, m1용). m1 EIP 는 OpenTofu 루트의 `aws_ei
 
 - realm `nullus`, client `nullus-app`(public), redirectUris
   `https://nullus.io/*`, `http://localhost:5173/*`.
-- 계정: admin@nullus.io / devops@nullus.io / dev@nullus.io, 기본 비밀번호
-  `nullus123!` — **변경 권고**.
+- 계정: admin@nullus.io / devops@nullus.io / dev@nullus.io, 비밀번호
+  `nullus123!` — **변경 필요**. 이 환경은 예전 `setup-keycloak.sh` 가 세 계정을 공개된
+  비밀번호로 만들던 때 구성됐다. 지금 스크립트는 첫 관리자 하나만 설치마다 다른 임시
+  비밀번호로 만들지만, 이미 있는 계정의 비밀번호는 바꾸지 않는다
+  ([INSTALL.md](INSTALL.md) §6).
 - OSS 연동 클라이언트: grafana/argocd/harbor, 각 `*-dev-secret`.
 
 ## 10. DNS
@@ -173,7 +176,7 @@ NAT gateway 1개, EIP 2개(NAT용, m1용). m1 EIP 는 OpenTofu 루트의 `aws_ei
 | 스토리지 | local-path — 노드 재생성 시 데이터 소실, 백업 미구성 |
 | TLS 인증서 | 와일드카드 아님(SAN 방식), 만료 2026-12-11, 호스트 추가마다 갱신 필요 |
 | CD 시크릿 | `.github/workflows/cd.yml`의 `deploy-zadara` job이 참조하는 ZADARA_HOST/호스트키가 구 IP(121.78.39.184) 기준일 수 있음 — 갱신 확인 필요 |
-| Keycloak 기본 비밀번호 | `nullus123!` 미변경 상태 |
+| Keycloak 기본 비밀번호 | `nullus123!` 미변경 상태 — 재설치·재실행으로는 바뀌지 않으니 관리 콘솔에서 직접 바꾼다 |
 | quota 상한 | 미확인. `describe-account-attributes`의 `max-instances=20`만 확인(인스턴스 개수 한도, vCPU/RAM 한도 아님) |
 | ingress-nginx | EOL 관련 이슈는 [배포 재계획](../../../docs/50_운영/zadara_cloud_deployment_plan.md) 참고 |
 | 워커 1대 | `replicaCount: 1` 고정. 2 이상이면 파드가 Pending |

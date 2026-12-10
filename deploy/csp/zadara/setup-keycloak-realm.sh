@@ -14,6 +14,12 @@
 #   (로컬 dev 전제). 배포 환경에서는 실제 접속 주소여야 하고, 아니면 Keycloak 이
 #   "Invalid parameter: redirect_uri" 로 거부한다.
 #
+# 계정은 첫 관리자 admin@nullus.io 하나만 만든다(업스트림 기본값). 비밀번호는
+# KEYCLOAK_INITIAL_ADMIN_PASSWORD, 없으면 무작위로 만들어 **한 번만** 출력하고,
+# 첫 로그인 때 바꾸게 한다. 업스트림의 시험 계정 모드(KEYCLOAK_TEST_USERS)는 README
+# 에 공개된 비밀번호를 쓰므로 여기서는 셸에 켜져 있어도 끈다. 이미 있는 계정의
+# 비밀번호는 건드리지 않는다.
+#
 # 업스트림이 만드는 클라이언트는 `nullus-app` 이다. 프런트엔드의 빌드 기본값은
 # `nullus-web` 이라 서로 어긋나 있는데, 차트의 audience 기본값도 `nullus-app` 이므로
 # 배포에서는 `nullus-app` 으로 통일한다 (values-zadara.yaml 의
@@ -36,6 +42,9 @@
 #   CLIENT_ID     (기본: nullus-app)
 #   KEYCLOAK_LOGIN_THEME   (기본: nullus)
 #   KEYCLOAK_DEFAULT_LOCALE (기본: en)
+#   KEYCLOAK_INITIAL_ADMIN_PASSWORD  첫 관리자(admin@nullus.io) 비밀번호
+#                 (기본: 무작위 생성 후 한 번 출력). 어느 쪽이든 첫 로그인 때 변경.
+#                 계정이 이미 있으면 쓰지 않는다.
 #
 # 종료 코드: 0 성공 / 1 실패
 # =============================================================================
@@ -101,6 +110,9 @@ run_upstream() {
   info "업스트림 실행: ${UPSTREAM#$REPO_ROOT/}"
   # 업스트림 기본값은 sslRequired=none 이다 (로컬 dev 전제). 그대로 두면 이
   # 스크립트를 돌릴 때마다 배포 realm 이 평문 허용으로 되돌아간다.
+  # 시험 계정 모드는 공개된 비밀번호로 계정 셋을 만든다 — 로컬 개발 셸에서 켜 둔
+  # 값이 배포로 새지 않게 여기서 끈다.
+  KEYCLOAK_TEST_USERS=false \
   KEYCLOAK_URL="$KC_PUBLIC_URL" \
   KEYCLOAK_ADMIN_USER=admin \
   KEYCLOAK_ADMIN_PASSWORD="$pw" \

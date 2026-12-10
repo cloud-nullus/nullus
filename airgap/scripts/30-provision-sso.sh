@@ -31,6 +31,19 @@ HARBOR_ADMIN_PASS="${HARBOR_ADMIN_PASS:-Harbor12345}"
 HARBOR_CORE_PORT="${HARBOR_CORE_PORT:-18085}"
 SKIP_VERIFY="${SKIP_VERIFY:-0}"
 
+# Keycloak 첫 관리자(admin@nullus.io) 비밀번호. scripts/setup-keycloak.sh 와 같은
+# 규칙이다(nullus-plan#121).
+#
+#   KEYCLOAK_TEST_USERS=true|1  리허설(kind-nullus-airgap) 전용. README 에 공개된
+#                               KEYCLOAK_TEST_USER_PASSWORD(기본 nullus123!)로 만든다.
+#   그 밖(기본값)               고객 설치. KEYCLOAK_INITIAL_ADMIN_PASSWORD, 없으면
+#                               설치마다 무작위로 만들고 첫 로그인 때 바꾸게 한다.
+TEST_USERS="${KEYCLOAK_TEST_USERS:-false}"
+TEST_USER_PASSWORD="${KEYCLOAK_TEST_USER_PASSWORD:-nullus123!}"
+INITIAL_ADMIN_PASSWORD="${KEYCLOAK_INITIAL_ADMIN_PASSWORD:-}"
+# _provision_user 가 방금 계정을 새로 만들었는지. 무작위 비밀번호를 보여 줄지 정한다.
+_USER_CREATED=false
+
 REALM="nullus"
 KC_BASE="https://keycloak.nullus.internal/realms/${REALM}"
 KC_LOCAL="http://127.0.0.1:${KC_PORT_FWD}"
@@ -375,15 +388,59 @@ provision_users() {
     python3 -c 'import sys,json; print(json.load(sys.stdin).get("id",""))' 2>/dev/null || echo "")
   [[ -n "$ADMIN_ROLE_ID" ]] || { log_err "realm role 'admin' 조회 실패"; return 1; }
 
-  _provision_user "admin@nullus.io" "admin@nullus.io" "Admin" "User" "nullus123!" "true"
+  local admin_user="admin@nullus.io" password temporary=true generated=false
+  case "$TEST_USERS" in
+    true|1)
+      password="$TEST_USER_PASSWORD"
+      temporary=false
+      log_warn "리허설 전용 시험 비밀번호로 만듭니다 (KEYCLOAK_TEST_USERS) — 고객 설치에서는 켜지 마세요"
+      ;;
+    *)
+      password="$INITIAL_ADMIN_PASSWORD"
+      if [[ -z "$password" ]]; then
+        password=$(python3 -c 'import secrets; print(secrets.token_urlsafe(18))')
+        generated=true
+      fi
+      ;;
+  esac
+
+  _provision_user "$admin_user" "$admin_user" "Admin" "User" "$password" "true" "$temporary"
   # dev@nullus.io 는 더 만들지 않는다. 공개된 비밀번호를 가진 시험 계정이 고객 설치본에
   # 남았다 — 개발자 계정은 설치 뒤 관리자가 만든다. DB 쪽 짝은 000111 이 지운다.
+
+  if [[ "$_USER_CREATED" != true ]]; then
+    log_warn "${admin_user} 가 이미 있어 비밀번호를 바꾸지 않았습니다."
+    log_warn "예전 스크립트로 만든 계정이면 공개된 시험 비밀번호(nullus123!)일 수 있습니다 — 직접 바꾸세요."
+  elif [[ "$generated" == true ]]; then
+    # 무작위 비밀번호는 여기서 한 번만 보여 준다. 어디에도 저장하지 않으므로 다시
+    # 볼 방법이 없다 — 잃어버리면 Keycloak 관리 콘솔에서 재설정한다.
+    cat <<EOF
+
+  ================================================================
+  Keycloak 첫 관리자 계정을 만들었습니다 (realm ${REALM})
+    사용자    ${admin_user}
+    비밀번호  ${password}
+  이 비밀번호는 다시 표시되지 않습니다 — 지금 안전한 곳에 옮겨 두세요.
+  첫 로그인 때 새 비밀번호로 바꾸라고 요구합니다.
+  ================================================================
+
+EOF
+  elif [[ "$temporary" == true ]]; then
+    # 운영자가 준 비밀번호는 이미 알고 있으므로 출력하지 않는다.
+    log_ok "${admin_user} 를 KEYCLOAK_INITIAL_ADMIN_PASSWORD 로 만들었습니다 (첫 로그인 때 변경)"
+  fi
 
   log_ok "관리자 계정 프로비저닝 완료"
 }
 
+# _provision_user <username> <email> <first> <last> <password> <assign_admin> [<temporary>]
+#
+# 계정이 없으면 비밀번호와 함께 만들고, 있으면 건너뛴다 — 운영자가 바꿔 둔 비밀번호를
+# 재실행이 되돌리면 안 된다. 새로 만들었는지는 _USER_CREATED 에 남긴다.
 _provision_user() {
   local username="$1" email="$2" first="$3" last="$4" password="$5" assign_admin="$6"
+  local temporary="${7:-true}"
+  _USER_CREATED=false
 
   local EXISTING_ID
   EXISTING_ID=$(curl -s -H "Authorization: Bearer $U_TOKEN" \
@@ -394,26 +451,35 @@ _provision_user() {
   if [[ -n "$EXISTING_ID" ]]; then
     log_ok "user '${username}' 이미 존재 (id=${EXISTING_ID:0:8}…) — 건너뜀"
   else
+    # 본문은 json.dumps 로 만든다. 예전처럼 heredoc 에 값을 끼워 넣으면 운영자가 준
+    # 비밀번호의 따옴표·역슬래시가 JSON 을 깨뜨린다. 비밀번호는 python 인자 대신
+    # 환경변수로, 본문은 curl 인자 대신 표준입력으로 넘긴다 — 인자는 ps 로 보인다.
     local USER_JSON
-    USER_JSON=$(python3 - <<PYEOF
-import json
+    USER_JSON=$(NULLUS_KC_USER_PASSWORD="$password" NULLUS_KC_USER_PASSWORD_TEMPORARY="$temporary" \
+      python3 -c '
+import json, os, sys
+username, email, first, last = sys.argv[1:5]
 print(json.dumps({
-  "username": "${username}",
-  "email": "${email}",
-  "firstName": "${first}",
-  "lastName": "${last}",
-  "enabled": True,
-  "emailVerified": True,
-  "credentials": [{"type": "password", "value": "${password}", "temporary": False}]
+    "username": username,
+    "email": email,
+    "firstName": first,
+    "lastName": last,
+    "enabled": True,
+    "emailVerified": True,
+    "credentials": [{
+        "type": "password",
+        "value": os.environ["NULLUS_KC_USER_PASSWORD"],
+        "temporary": os.environ["NULLUS_KC_USER_PASSWORD_TEMPORARY"] == "true",
+    }],
 }))
-PYEOF
-)
+' "$username" "$email" "$first" "$last")
     local CREATE_STATUS
-    CREATE_STATUS=$(curl -s -o /dev/null -w "%{http_code}" -X POST "${U_API}/users" \
+    CREATE_STATUS=$(printf '%s' "$USER_JSON" | curl -s -o /dev/null -w "%{http_code}" -X POST "${U_API}/users" \
       -H "Authorization: Bearer $U_TOKEN" \
       -H "Content-Type: application/json" \
-      -d "$USER_JSON")
+      --data-binary @-)
     if [[ "$CREATE_STATUS" == "201" ]]; then
+      _USER_CREATED=true
       log_ok "user '${username}' 생성"
     else
       log_err "user '${username}' 생성 실패 (HTTP ${CREATE_STATUS})"; return 1
@@ -723,4 +789,8 @@ main() {
   log_ok "====== SSO 프로비저닝 완료 ======"
 }
 
-main "$@"
+# 직접 실행할 때만 돈다. source 하면 함수만 불러온다 — 계정 프로비저닝 검증
+# (scripts/airgap_provision_sso_test.go)이 클러스터 없이 provision_users 만 돌린다.
+if [[ "${BASH_SOURCE[0]}" == "$0" ]]; then
+  main "$@"
+fi
