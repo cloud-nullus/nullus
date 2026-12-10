@@ -1,0 +1,65 @@
+# yaml-language-server: $schema=../schema/compatibility.schema.json
+id: gitlab-allinone-v1
+name: "GitLab All-in-One"
+status: verified
+kubernetes:
+  min: "1.27"
+  max: "1.35"
+  recommended: "1.35"
+tools:
+  source_repository:
+    name: "GitLab CE"
+    chart_version: "8.7.2"
+    app_version: "v17.7.0"
+    min_k8s_version: "1.27"
+    arch_support: [amd64]
+    tier: stable
+  ci_platform:
+    name: "GitLab CI"
+    chart_version: "8.7.2"
+    app_version: "v17.7.0"
+    min_k8s_version: "1.27"
+    arch_support: [amd64]
+    tier: stable
+  container_registry:
+    name: "GitLab Registry"
+    chart_version: "8.7.2"
+    app_version: "v17.7.0"
+    min_k8s_version: "1.27"
+    arch_support: [amd64]
+    tier: stable
+  storage_backend:
+    name: "MinIO"
+    chart_version: "5.4.0"
+    app_version: "RELEASE.2024-12-18T13-15-44Z"
+    min_k8s_version: "1.26"
+    arch_support: [amd64, arm64]
+    tier: stable
+  cd_tool:
+    name: "Argo CD"
+    chart_version: "7.7.16"
+    app_version: "v2.13.3"
+    min_k8s_version: "1.26"
+    arch_support: [amd64, arm64]
+    tier: stable
+  monitoring_collection:
+    name: "Prometheus"
+    chart_version: "69.3.0"
+    app_version: "v3.1.0"
+    min_k8s_version: "1.26"
+    arch_support: [amd64, arm64]
+    tier: stable
+  monitoring_visualization:
+    name: "Grafana"
+    chart_version: "8.9.0"
+    app_version: "11.5.1"
+    min_k8s_version: "1.26"
+    arch_support: [amd64, arm64]
+    tier: stable
+  image_scanner:
+    name: "Trivy"
+    chart_version: "0.26.0"
+    app_version: "0.74.0"
+    min_k8s_version: "1.26"
+    arch_support: [amd64, arm64]
+    tier: beta

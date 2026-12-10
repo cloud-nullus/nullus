@@ -1,0 +1,31 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://github.com/cloud-nullus/nullus/catalog/schema/versions.schema.json",
+  "title": "Nullus 설치 기준선",
+  "description": "Nullus 가 스택에 설치하는 차트 · 앱 버전.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["tools"],
+  "properties": {
+    "tools": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": { "pattern": "^[a-z0-9][a-z0-9-]*$" },
+      "additionalProperties": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["go_const", "chart_version"],
+        "properties": {
+          "go_const": { "type": "string", "pattern": "^[A-Z][A-Za-z0-9]*$" },
+          "chart_version": { "type": "string", "minLength": 1, "maxLength": 60 },
+          "app_version": { "type": "string", "minLength": 1, "maxLength": 60 },
+          "matrix_names": {
+            "type": "array",
+            "uniqueItems": true,
+            "items": { "type": "string", "minLength": 1, "maxLength": 80 }
+          }
+        }
+      }
+    }
+  }
+}

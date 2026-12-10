@@ -181,3 +181,50 @@ func TestCompatibility_DeleteMatrix_204(t *testing.T) {
 // domain type even without full roundtrip.
 var _ = domain.CompatibilityMatrix{}
 var _ = context.Background
+
+// 카탈로그 매트릭스는 관리 API 로 고치거나 지울 수 없다 — 409 와 오류 코드로 알려 화면이
+// "카탈로그를 고치는 PR" 로 안내할 수 있게 한다. 감사 로그에는 성공만 남는다.
+func TestCompatibility_CatalogMatrix_ReadOnly_409(t *testing.T) {
+	sink := audit.NewMemorySink()
+	e := newCompatCRUDEcho(t, sink)
+
+	code, body := doJSON(t, e, http.MethodPut, "/api/v1/admin/compatibility/matrices/gitlab-allinone-v1", validPayload("gitlab-allinone-v1"))
+	assert.Equal(t, http.StatusConflict, code)
+	assert.Equal(t, "COMPATIBILITY_MATRIX_READ_ONLY", errorCode(t, body))
+
+	code, body = doJSON(t, e, http.MethodDelete, "/api/v1/admin/compatibility/matrices/gitlab-allinone-v1", nil)
+	assert.Equal(t, http.StatusConflict, code)
+	assert.Equal(t, "COMPATIBILITY_MATRIX_READ_ONLY", errorCode(t, body))
+
+	assert.Empty(t, sink.Snapshot())
+}
+
+// 목록과 생성 응답은 매트릭스의 출처를 싣는다 — 화면이 카탈로그 행의 편집 버튼을 숨긴다.
+func TestCompatibility_ResponsesCarrySource(t *testing.T) {
+	e := newCompatCRUDEcho(t, audit.NewMemorySink())
+
+	code, created := doJSON(t, e, http.MethodPost, "/api/v1/admin/compatibility/matrices", validPayload("mine-v1"))
+	require.Equal(t, http.StatusCreated, code)
+	assert.Equal(t, domain.MatrixSourceLocal, created["source"])
+
+	req := httptest.NewRequest(http.MethodGet, "/api/v1/compatibility", nil)
+	list := httptest.NewRecorder()
+	e.ServeHTTP(list, req)
+	require.Equal(t, http.StatusOK, list.Code)
+	var matrices []map[string]any
+	require.NoError(t, json.Unmarshal(list.Body.Bytes(), &matrices))
+	sources := map[string]any{}
+	for _, m := range matrices {
+		sources[m["ID"].(string)] = m["Source"]
+	}
+	assert.Equal(t, domain.MatrixSourceCatalog, sources["gitlab-allinone-v1"])
+	assert.Equal(t, domain.MatrixSourceLocal, sources["mine-v1"])
+}
+
+func errorCode(t *testing.T, body map[string]any) string {
+	t.Helper()
+	inner, ok := body["error"].(map[string]any)
+	require.Truef(t, ok, "오류 본문이 아니다: %v", body)
+	code, _ := inner["code"].(string)
+	return code
+}
