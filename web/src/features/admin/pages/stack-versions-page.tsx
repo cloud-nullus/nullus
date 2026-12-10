@@ -46,6 +46,9 @@ const STATUS_BADGE_CLASS: Record<CompatibilityMatrix["status"], string> = {
     "bg-[color-mix(in_srgb,_var(--color-error)_15%,_transparent)] text-[var(--color-error)]",
 };
 
+const CATALOG_BADGE_CLASS =
+  "bg-[color-mix(in_srgb,_var(--color-primary)_12%,_transparent)] text-[var(--color-primary)]";
+
 const TIER_BADGE_CLASS: Record<CompatibilityTier, string> = {
   stable:
     "bg-[color-mix(in_srgb,_var(--color-success)_15%,_transparent)] text-[var(--color-success)]",
@@ -286,16 +289,29 @@ export function StackVersionsAdminPage() {
                   <span className="truncate text-sm text-[var(--color-text-primary)]">
                     {m.name}
                   </span>
-                  <Badge
-                    pill
-                    className={cn(
-                      "rounded-full px-2 py-0.5 text-[10px] uppercase",
-                      STATUS_BADGE_CLASS[m.status],
+                  <span className="flex shrink-0 items-center gap-1">
+                    {m.source === "catalog" && (
+                      <Badge
+                        pill
+                        className={cn(
+                          "rounded-full px-2 py-0.5 text-[10px]",
+                          CATALOG_BADGE_CLASS,
+                        )}
+                      >
+                        {t("stackVersionsAdmin.catalog.badge", "Catalog")}
+                      </Badge>
                     )}
-                    aria-label={`status ${m.status}`}
-                  >
-                    {t(`stackVersionsAdmin.status.${m.status}`, m.status)}
-                  </Badge>
+                    <Badge
+                      pill
+                      className={cn(
+                        "rounded-full px-2 py-0.5 text-[10px] uppercase",
+                        STATUS_BADGE_CLASS[m.status],
+                      )}
+                      aria-label={`status ${m.status}`}
+                    >
+                      {t(`stackVersionsAdmin.status.${m.status}`, m.status)}
+                    </Badge>
+                  </span>
                 </div>
                 <span className="font-mono text-[11px] text-[var(--color-text-secondary)]">
                   {m.id}
@@ -370,6 +386,8 @@ export function StackVersionsAdminPage() {
     );
   };
 
+  const selectedIsCatalog = selectedMatrix?.source === "catalog";
+
   const detailContent = selectedMatrix ? (
     <div className="flex flex-col gap-4 p-6">
       <header className="flex items-start justify-between gap-4">
@@ -382,6 +400,17 @@ export function StackVersionsAdminPage() {
           </p>
         </div>
         <div className="flex items-center gap-2">
+          {selectedIsCatalog && (
+            <Badge
+              pill
+              className={cn(
+                "rounded-full px-2 py-0.5 text-[11px]",
+                CATALOG_BADGE_CLASS,
+              )}
+            >
+              {t("stackVersionsAdmin.catalog.badge", "Catalog")}
+            </Badge>
+          )}
           <Badge
             pill
             className={cn(
@@ -394,29 +423,50 @@ export function StackVersionsAdminPage() {
               selectedMatrix.status,
             )}
           </Badge>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setModal({ mode: "edit", initial: selectedMatrix })}
-            aria-label={t("stackVersionsAdmin.actions.edit", "Edit matrix")}
-          >
-            <Pencil {...iconProps("xs")} className="mr-1" />
-            {t("stackVersionsAdmin.actions.edit", "Edit")}
-          </Button>
-          <Button
-            size="sm"
-            variant="outline"
-            onClick={() => setDeleteTarget(selectedMatrix)}
-            aria-label={t("stackVersionsAdmin.actions.delete", "Delete matrix")}
-          >
-            <Trash2
-              {...iconProps("xs")}
-              className="mr-1 text-[var(--color-error)]"
-            />
-            {t("stackVersionsAdmin.actions.delete", "Delete")}
-          </Button>
+          {!selectedIsCatalog && (
+            <>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() =>
+                  setModal({ mode: "edit", initial: selectedMatrix })
+                }
+                aria-label={t("stackVersionsAdmin.actions.edit", "Edit matrix")}
+              >
+                <Pencil {...iconProps("xs")} className="mr-1" />
+                {t("stackVersionsAdmin.actions.edit", "Edit")}
+              </Button>
+              <Button
+                size="sm"
+                variant="outline"
+                onClick={() => setDeleteTarget(selectedMatrix)}
+                aria-label={t(
+                  "stackVersionsAdmin.actions.delete",
+                  "Delete matrix",
+                )}
+              >
+                <Trash2
+                  {...iconProps("xs")}
+                  className="mr-1 text-[var(--color-error)]"
+                />
+                {t("stackVersionsAdmin.actions.delete", "Delete")}
+              </Button>
+            </>
+          )}
         </div>
       </header>
+
+      {selectedIsCatalog && (
+        <p className="rounded-md border border-[var(--color-border-default)] p-3 text-xs text-[var(--color-text-secondary)]">
+          {t(
+            "stackVersionsAdmin.catalog.readOnly",
+            "This matrix comes from the version catalog and can't be edited here. To change it, open a pull request that edits:",
+          )}{" "}
+          <code className="font-mono text-[var(--color-text-primary)]">
+            {`catalog/compatibility/${selectedMatrix.id}.yaml`}
+          </code>
+        </p>
+      )}
 
       <div className="rounded-md border border-[var(--color-border-default)] p-4">
         <div className="text-xs text-[var(--color-text-secondary)]">

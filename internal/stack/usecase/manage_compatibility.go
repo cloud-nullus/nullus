@@ -183,11 +183,13 @@ func validateMatrixPayload(m *domain.CompatibilityMatrix) error {
 }
 
 // Create validates the payload then persists via the repository. On success
-// the verdict cache (if wired) is cleared.
+// the verdict cache (if wired) is cleared. 관리자가 만드는 매트릭스는 언제나 local 이다 —
+// 카탈로그 행은 카탈로그 동기화만 만든다.
 func (u *ManageCompatibility) Create(ctx context.Context, m *domain.CompatibilityMatrix) error {
 	if err := validateMatrixPayload(m); err != nil {
 		return err
 	}
+	m.Source = domain.MatrixSourceLocal
 	if err := u.repo.Create(ctx, m); err != nil {
 		return err
 	}
@@ -201,6 +203,10 @@ func (u *ManageCompatibility) Update(ctx context.Context, m *domain.Compatibilit
 	if err := validateMatrixPayload(m); err != nil {
 		return err
 	}
+	if err := u.rejectCatalog(ctx, m.ID); err != nil {
+		return err
+	}
+	m.Source = domain.MatrixSourceLocal
 	if err := u.repo.Update(ctx, m); err != nil {
 		return err
 	}
@@ -215,10 +221,26 @@ func (u *ManageCompatibility) Delete(ctx context.Context, id string) error {
 	if id == "" {
 		return &CompatibilityValidationError{Field: "id", Message: "must be non-empty"}
 	}
+	if err := u.rejectCatalog(ctx, id); err != nil {
+		return err
+	}
 	if err := u.repo.Delete(ctx, id); err != nil {
 		return err
 	}
 	u.clearCache()
+	return nil
+}
+
+// rejectCatalog 는 카탈로그 매트릭스를 고치거나 지우려 하면 막는다(domain.ReadOnly).
+// 없는 id 는 막지 않는다 — Update 는 저장소의 NotFound 를, Delete 는 멱등을 그대로 둔다.
+func (u *ManageCompatibility) rejectCatalog(ctx context.Context, id string) error {
+	existing, err := u.repo.GetByID(ctx, id)
+	if err != nil || existing == nil {
+		return nil
+	}
+	if existing.ReadOnly() {
+		return fmt.Errorf("%w: %s", port.ErrCompatibilityMatrixReadOnly, id)
+	}
 	return nil
 }
 

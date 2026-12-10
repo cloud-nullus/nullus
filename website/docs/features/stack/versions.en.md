@@ -40,8 +40,8 @@ a `Recommended` badge. You can narrow the list with `Search stacks or tools...`.
 <span class="route">/admin/stack-versions</span>
 <span class="role role-admin">admin</span>
 
-The admin screen for registering and editing matrices. In the sidebar it sits
-inside the "DevSecOps Stack" group, but its path is under `/admin/`.
+The admin screen for compatibility matrices and upgrade bundles. In the sidebar it
+sits inside the "DevSecOps Stack" group, but its path is under `/admin/`.
 
 On the left is the matrix list (name, a `verified` / `untested` /
 `unsupported` badge, ID, and `K8s <range> · N tools`). The detail view on the
@@ -54,13 +54,46 @@ that re-reads its node architectures
 The search and status filter bar appears **only when there are more than 5
 matrices**.
 
+A matrix that comes from the [version catalog](#version-catalog) carries a
+`Catalog` badge in the list and the detail view, and the detail view shows the
+file to change (`catalog/compatibility/<id>.yaml`) instead of the **Edit** and
+**Delete** buttons. Every matrix that ships with Nullus comes from the catalog.
+
 !!! warning "New matrix, Edit, and Delete return 404"
     The three buttons call `/api/v1/admin/compatibility/matrices`, but the
     function that registers those routes is **never called** on the server.
     Even if it were, the management option is missing, so it would do nothing.
+    Even once the routes are wired, editing or deleting a catalog matrix is
+    refused with `409 COMPATIBILITY_MATRIX_READ_ONLY`.
 
-    Right now, the only way to add a matrix is through **migration seed
-    data**.
+    To add or change a matrix, open a pull request against the
+    [version catalog](#version-catalog).
+
+## Version Catalog
+
+The source of truth for compatibility matrices is the repository's
+[`catalog/`](https://github.com/cloud-nullus/nullus/tree/main/catalog) directory.
+Each matrix is one file, `catalog/compatibility/<id>.yaml`, and
+`catalog/versions.yaml` lists the chart and app versions Nullus installs (the
+install baseline).
+
+The API embeds the catalog in its binary and **brings the matrices in the
+database in line with the catalog when it starts.**
+
+- Matrices in the catalog are inserted or updated, and matrices removed from the
+  catalog are deleted. A matrix whose content is unchanged is left alone.
+- Matrices created on that installation (`local`) are never touched. If a
+  `local` matrix uses the same ID, that catalog matrix is not inserted and a
+  warning is logged.
+- If the sync fails, the database is left as it was and only a warning
+  (`compatibility catalog sync failed`) is logged. The deploy gate keeps judging
+  with the matrices already in the database.
+
+To change a catalog matrix, open a pull request that edits
+`catalog/compatibility/<id>.yaml`. It takes effect when a Nullus version that
+includes the pull request starts. The file format and the checks are described in
+the repository's
+[`catalog/README.md`](https://github.com/cloud-nullus/nullus/blob/main/catalog/README.md).
 
 ## Upgrade Bundles
 

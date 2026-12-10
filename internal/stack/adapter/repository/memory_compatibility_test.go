@@ -9,6 +9,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	stackcatalog "github.com/cloud-nullus/draft/internal/stack/adapter/catalog"
 	"github.com/cloud-nullus/draft/internal/stack/domain"
 	"github.com/cloud-nullus/draft/internal/stack/port"
 )
@@ -329,4 +330,42 @@ func TestMemoryCompatibilityRepository_Create_IDRequired(t *testing.T) {
 	err := r.Create(context.Background(), &domain.CompatibilityMatrix{})
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), "id is required")
+}
+
+// 인메모리 저장소(개발 · 테스트 경로)도 운영과 같은 원본 — 저장소의 카탈로그 — 를 읽는다.
+// 코드에 매트릭스를 따로 적어 두면 카탈로그와 조용히 갈라진다.
+func TestMemoryCompatibilityRepository_LoadsCatalog(t *testing.T) {
+	got, err := NewMemoryCompatibilityRepository().GetAll(context.Background())
+	require.NoError(t, err)
+	want, err := stackcatalog.Default().Matrices()
+	require.NoError(t, err)
+	require.Equal(t, len(want), len(got))
+	for i := range want {
+		assert.Equal(t, *want[i], *got[i])
+		assert.Equal(t, domain.MatrixSourceCatalog, got[i].Source, got[i].ID)
+	}
+}
+
+func TestMemoryCompatibilityRepository_Create_IsLocal(t *testing.T) {
+	repo := NewMemoryCompatibilityRepository()
+	m := &domain.CompatibilityMatrix{ID: "mine-v1", Name: "Mine", Status: "untested"}
+	require.NoError(t, repo.Create(context.Background(), m))
+	got, err := repo.GetByID(context.Background(), "mine-v1")
+	require.NoError(t, err)
+	assert.Equal(t, domain.MatrixSourceLocal, got.Source)
+}
+
+func TestMemoryCompatibilityRepository_CatalogMatrixIsReadOnly(t *testing.T) {
+	repo := NewMemoryCompatibilityRepository()
+	ctx := context.Background()
+	m, err := repo.GetByID(ctx, "gitlab-allinone-v1")
+	require.NoError(t, err)
+
+	m.Name = "changed"
+	assert.ErrorIs(t, repo.Update(ctx, m), port.ErrCompatibilityMatrixReadOnly)
+	assert.ErrorIs(t, repo.Delete(ctx, "gitlab-allinone-v1"), port.ErrCompatibilityMatrixReadOnly)
+
+	still, err := repo.GetByID(ctx, "gitlab-allinone-v1")
+	require.NoError(t, err)
+	assert.Equal(t, "GitLab All-in-One", still.Name)
 }

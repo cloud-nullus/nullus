@@ -8,7 +8,6 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/cloud-nullus/draft/internal/stack/adapter/helm"
-	"github.com/cloud-nullus/draft/internal/stack/domain"
 )
 
 // 화면이 안내하는 버전과 설치가 쓰는 버전은 같아야 한다.
@@ -127,10 +126,4 @@ func normalizeForTest(name string) string {
 		return "nexus"
 	}
 	return name
-}
-
-// domain 상수가 매트릭스 상수의 출처여야 한다.
-func TestDomainOwnsRegistryChartVersions(t *testing.T) {
-	assert.Equal(t, domain.HarborChartVersion, baselineHarborHelmVersion)
-	assert.Equal(t, domain.NexusChartVersion, baselineNexusHelmVersion)
 }

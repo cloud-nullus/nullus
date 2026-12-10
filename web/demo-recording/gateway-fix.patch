@@ -1,0 +1,33 @@
+diff --git a/web/src/features/stack/pages/stack-install-page.tsx b/web/src/features/stack/pages/stack-install-page.tsx
+index 5837c192..d73de285 100644
+--- a/web/src/features/stack/pages/stack-install-page.tsx
++++ b/web/src/features/stack/pages/stack-install-page.tsx
+@@ -1061,6 +1061,12 @@ export function StackInstallPage() {
+     }
+ 
+     const overridden = manifestOverridesByTool[tool.toolId]
++    // 게이트웨이는 사용자가 YAML View 에서 고쳤을 때만 보낸다. 고치지 않았으면 서버 기본
++    // 묶음(HTTP+HTTPS 리스너, 내부 CA 인증서, 스택 네임스페이스, 도구 라우트)을 쓴다.
++    // 화면 기본값은 HTTP 리스너만 있어 https redirect 로 등록된 SSO 가 끝나지 않는다.
++    if (tool.toolId === GATEWAY_MANIFEST_ID && !(overridden && overridden.trim())) {
++      return acc
++    }
+     const candidate = overridden && overridden.trim() ? overridden : defaultManifestByTool[tool.toolId]
+     if (!candidate || !candidate.trim()) {
+       return acc
+diff --git a/web/src/features/stack/utils/install-manifest-builders.ts b/web/src/features/stack/utils/install-manifest-builders.ts
+index 69e9587f..1b416af5 100644
+--- a/web/src/features/stack/utils/install-manifest-builders.ts
++++ b/web/src/features/stack/utils/install-manifest-builders.ts
+@@ -631,7 +631,10 @@ const GATEWAY_ROUTE_TIMEOUT_SECONDS = 600
+ const TOOLS_WITHOUT_GATEWAY_ROUTE = new Set(['trivy', 'seaweedfs'])
+ 
+ export function buildGatewayManifest(draft: StackConfigDraft, manifestTools: ManifestToolEntry[]): string {
+-  const namespace = draft.namespace.trim() || 'nullus'
++  // 비워 두면 서버(domain.DefaultStackNamespaceFor)와 같은 '스택 이름 기반' 네임스페이스다.
++  // 'nullus' 로 떨어지면 스택(nullus-<이름>)과 게이트웨이 객체의 네임스페이스가 어긋나
++  // installing_gateway 에서 kubectl apply 가 거부한다.
++  const namespace = draft.namespace.trim() || defaultStackNamespace(draft.stackName)
+   const stackName = draft.stackName || 'nullus-stack'
+   const accessDomain = normalizeAccessDomain(draft.accessDomain || `${stackName}.internal`)
+   const gatewayName = `${stackName}-gateway`
