@@ -65,7 +65,7 @@ ${c_ok}── Nullus SSO 접속 ────────────────
   OpenSrch http://opensearch.nullus.internal/
   Keycloak http://keycloak.nullus.internal/   (admin/admin)
 
-테스트 계정 : admin@nullus.io / nullus123!   (또는 dev@nullus.io)
+관리자 계정 : admin@nullus.io / nullus123!
 
 Ctrl+C 로 종료. 이 창은 켜둔 채 브라우저로 접속하세요.
 ${c_ok}────────────────────────────────────────────────────${c_rst}

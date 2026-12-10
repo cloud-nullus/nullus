@@ -420,6 +420,23 @@ func containsIssueTitle(items []port.KnownIssue, title string) bool {
 func setupPostgres(t *testing.T) (*pgxpool.Pool, func()) {
 	t.Helper()
 
+	pool, cleanup := startPostgres(t)
+
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	if err := runMigrations(ctx, pool); err != nil {
+		cleanup()
+		t.Fatalf("run migrations: %v", err)
+	}
+
+	return pool, cleanup
+}
+
+// startPostgres 는 빈 컨테이너와 풀만 준다. 마이그레이션은 호출자가 고른다 —
+// 마이그레이션 자체를 검증하는 테스트는 어떤 버전 직전까지만 올려 두고 데이터를 만든다.
+func startPostgres(t *testing.T) (*pgxpool.Pool, func()) {
+	t.Helper()
+
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 
 	container, err := postgres.Run(ctx,
@@ -448,12 +465,6 @@ func setupPostgres(t *testing.T) (*pgxpool.Pool, func()) {
 		t.Fatalf("create pgx pool: %v", err)
 	}
 
-	if err := runMigrations(ctx, pool); err != nil {
-		pool.Close()
-		cancel()
-		t.Fatalf("run migrations: %v", err)
-	}
-
 	cleanup := func() {
 		pool.Close()
 		_ = container.Terminate(context.Background())
@@ -464,6 +475,12 @@ func setupPostgres(t *testing.T) (*pgxpool.Pool, func()) {
 }
 
 func runMigrations(ctx context.Context, pool *pgxpool.Pool) error {
+	return applyMigrationRange(ctx, pool, "", "")
+}
+
+// applyMigrationRange 는 db/migrations 의 up 마이그레이션 가운데 from <= 이름 < to 인 것을
+// 순서대로 적용한다. 빈 from 은 처음부터, 빈 to 는 끝까지다.
+func applyMigrationRange(ctx context.Context, pool *pgxpool.Pool, from, to string) error {
 	_, thisFile, _, ok := runtime.Caller(0)
 	if !ok {
 		return fmt.Errorf("determine caller file")
@@ -483,9 +500,19 @@ func runMigrations(ctx context.Context, pool *pgxpool.Pool) error {
 			continue
 		}
 		name := entry.Name()
-		if strings.HasSuffix(name, ".up.sql") {
-			upFiles = append(upFiles, name)
+		if !strings.HasSuffix(name, ".up.sql") {
+			continue
 		}
+		if from != "" && name < from {
+			continue
+		}
+		if to != "" && name >= to {
+			continue
+		}
+		upFiles = append(upFiles, name)
+	}
+	if len(upFiles) == 0 {
+		return fmt.Errorf("no migrations to apply (from=%q, to=%q)", from, to)
 	}
 	sort.Strings(upFiles)
 

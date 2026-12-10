@@ -124,7 +124,7 @@ func TestNotificationRepositories_Integration(t *testing.T) {
 
 		moved, err := channels.MigrateLegacySecrets(ctx)
 		require.NoError(t, err)
-		assert.Equal(t, 2, moved, "이 행과 데모 시드(000021)의 Slack 웹훅")
+		assert.Equal(t, 1, moved, "이 행만 — 데모 시드(000021)의 Slack 채널은 000111 이 지웠다")
 
 		var plaintextLeft int
 		require.NoError(t, pool.QueryRow(ctx,
