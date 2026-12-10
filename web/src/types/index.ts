@@ -326,12 +326,18 @@ export interface CompatibilityTool {
   tier: CompatibilityTier;
 }
 
+// 매트릭스의 출처(nullus-plan#118). catalog 는 저장소의 catalog/compatibility/*.yaml 에서
+// 와서 화면에서 고치지 않는다 — 바꾸려면 카탈로그 PR 을 낸다. local 은 그 설치본에서 만든 것이다.
+export type CompatibilityMatrixSource = "catalog" | "local";
+
 export interface CompatibilityMatrix {
   id: string;
   name: string;
   status: "verified" | "untested" | "unsupported";
   k8sRange: string;
   tools: CompatibilityTool[];
+  // 없으면 local 로 본다(source 를 싣지 않는 옛 API).
+  source?: CompatibilityMatrixSource;
 }
 
 export interface CompatibilityIssue {

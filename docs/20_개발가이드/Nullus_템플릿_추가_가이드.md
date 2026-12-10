@@ -97,33 +97,49 @@ VALUES (
 ON CONFLICT (id) DO NOTHING;
 ```
 
-**Step 2-b (필수)**: 같은 마이그레이션에 **호환성 매트릭스도 함께 시드한다**
+**Step 2-b (필수)**: 같은 PR 에 **호환성 매트릭스를 카탈로그 파일로 더한다**
 
 템플릿만 넣고 매트릭스를 빠뜨리면 Pre-Deploy Gate 가 판정할 근거가 없어 **설치 직전에
 막힌다.** 매트릭스 `id` 는 템플릿 `id` 와 같은 값을 쓴다.
 
-```sql
-INSERT INTO compatibility_matrices (id, name, status, k8s_min, k8s_max, k8s_recommended, tools)
-VALUES ('jenkins-tekton-v1', 'Jenkins + Tekton', 'verified', '1.26', '1.35', '1.35', $$
-  { "ci_platform": {"Name":"Jenkins","HelmVersion":"5.8.0","AppVersion":"2.492.1",
-                    "MinK8sVersion":"1.26","ArchSupport":["amd64","arm64"],"Tier":"stable"} }
-$$::jsonb)
-ON CONFLICT (id) DO UPDATE SET tools = EXCLUDED.tools, updated_at = NOW();
+매트릭스의 원본은 저장소의 버전 카탈로그다(nullus-plan#118). **마이그레이션으로 매트릭스를
+넣지 않는다** — `000110` 뒤의 마이그레이션이 `compatibility_matrices` 에 쓰면
+`TestMigrationsAfterCatalog_DoNotWriteMatrices` 가 막는다. 마이그레이션이 넣은 행은 `local`
+이 되어 같은 id 의 카탈로그 매트릭스를 가로막기 때문이다. API 가 기동할 때 카탈로그를 DB 에
+맞춰 넣는다.
+
+```yaml
+# catalog/compatibility/jenkins-tekton-v1.yaml
+# yaml-language-server: $schema=../schema/compatibility.schema.json
+id: jenkins-tekton-v1
+name: "Jenkins + Tekton"
+status: verified
+kubernetes:
+  min: "1.26"
+  max: "1.35"
+  recommended: "1.35"
+tools:
+  ci_platform:
+    name: "Jenkins"
+    chart_version: "5.8.0"
+    app_version: "2.492.1"
+    min_k8s_version: "1.26"
+    arch_support: [amd64, arm64]
+    tier: stable
 ```
 
 차트 버전은 **설치 경로가 쓰는 값**(`internal/stack/domain/connection.go`)과 같아야 한다.
-`TestChartVersionsMatchCompatibilityMatrix` 가 이 일치를 고정하므로, 어긋나면 테스트가 깨진다.
+`TestChartVersionsMatchCompatibilityMatrix` 와 `TestMatrices_DeclareInstallBaseline` 이 이 일치를
+고정하므로, 어긋나면 테스트가 깨진다. 파일 형식과 검사 목록은 `catalog/README.md` 에 있다.
 
-> 매트릭스는 화면(`/admin/stack-versions`)이나 API 로도 만들 수 있다 — `POST/PUT/DELETE
-> /api/v1/stacks/compatibility/matrices[/:id]` 가 등록되어 있다(`compatibility_handler.go`,
-> 2026-10-12 확인). 다만 **코드의 차트 버전과 어긋나면 `TestChartVersionsMatchCompatibilityMatrix`
-> 가 깨지므로**, 템플릿을 코드로 들이는 경우(마이그레이션)에는 매트릭스도 같은 마이그레이션에 둔다.
+> 관리 화면(`/admin/stack-versions`)의 새 매트릭스 · 편집 · 삭제는 지금 404 다 — 관리 라우트가
+> `cmd/api/main.go` 에 배선돼 있지 않다(2026-12-09 확인). 배선되더라도 카탈로그 매트릭스는
+> 고칠 수 없다(`409 COMPATIBILITY_MATRIX_READ_ONLY`).
 
 **Step 3**: DOWN 마이그레이션 작성
 
 ```sql
 -- db/migrations/NNNNNN_seed_template_jenkins.down.sql
-DELETE FROM compatibility_matrices   WHERE id = 'jenkins-tekton-v1';
 DELETE FROM golden_path_templates    WHERE id = 'jenkins-tekton-v1';
 ```
 
@@ -401,7 +417,7 @@ curl -X DELETE http://localhost:8090/api/v1/cicd/templates/ml-pipeline-v1
 | Stack Template 테이블 | `db/migrations/000006_golden_path_templates.up.sql` (컬럼의 실제 정의는 여기다) |
 | Stack Template 시드 | `db/migrations/000008_seed_templates.up.sql`, 최근 예시는 `000069`·`000072` |
 | 설치 규모 프로파일 | `db/migrations/000072_template_planning_profile.up.sql`, `domain.NormalizePlanningProfile`(`internal/stack/domain/template.go`), 계산은 `internal/stack/domain/planning.go` |
-| 호환성 매트릭스 시드 | `db/migrations/000009_seed_compatibility.up.sql`, `000072` |
+| 호환성 매트릭스 | `catalog/compatibility/<id>.yaml`(원본) · `catalog/README.md`(쓰는 법). 옛 시드는 `000009`·`000072` |
 | Stack Template API | `internal/stack/adapter/handler/template_handler.go` |
 | Stack Template 페이지 | `web/src/features/stack/pages/stack-template-page.tsx` |
 | CI/CD Template 도메인 | `internal/cicd/domain/pipeline.go` |

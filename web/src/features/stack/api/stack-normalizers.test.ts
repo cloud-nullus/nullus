@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { normalizeTemplate, toCreateStackBody } from './stack-normalizers'
+import { normalizeCompatibilityMatrix, normalizeTemplate, toCreateStackBody } from './stack-normalizers'
 
 describe('toCreateStackBody', () => {
   it('includes per-OSS resource override fields', () => {
@@ -83,5 +83,19 @@ describe('normalizeTemplate', () => {
 
   it('falls back to standard when the profile is not one we know', () => {
     expect(normalizeTemplate({ ...raw, planning_profile: 'tiny' }).planningProfile).toBe('standard')
+  })
+})
+
+describe('normalizeCompatibilityMatrix source', () => {
+  // GET /stacks/compatibility 는 도메인 구조체를 그대로 내보내 키가 PascalCase 다.
+  it('should mark a matrix from the version catalog as catalog', () => {
+    expect(normalizeCompatibilityMatrix({ ID: 'gitlab-argocd-v1', Source: 'catalog' }).source).toBe('catalog')
+    expect(normalizeCompatibilityMatrix({ id: 'gitlab-argocd-v1', source: 'catalog' }).source).toBe('catalog')
+  })
+
+  it('should treat a missing or unknown source as local', () => {
+    expect(normalizeCompatibilityMatrix({ ID: 'mine' }).source).toBe('local')
+    expect(normalizeCompatibilityMatrix({ ID: 'mine', Source: 'local' }).source).toBe('local')
+    expect(normalizeCompatibilityMatrix({ ID: 'mine', Source: 'upstream' }).source).toBe('local')
   })
 })

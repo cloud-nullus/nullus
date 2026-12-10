@@ -354,10 +354,10 @@ _provision_client() {
 }
 
 # =============================================================================
-# 3b. Keycloak — 테스트 사용자 프로비저닝 (idempotent)
+# 3b. Keycloak — 관리자 계정 프로비저닝 (idempotent)
 # =============================================================================
 provision_users() {
-  log_info "── Keycloak 테스트 사용자 프로비저닝 ──"
+  log_info "── Keycloak 관리자 계정 프로비저닝 ──"
 
   start_pf nullus-auth keycloak "$KC_PORT_FWD" 80
 
@@ -376,9 +376,10 @@ provision_users() {
   [[ -n "$ADMIN_ROLE_ID" ]] || { log_err "realm role 'admin' 조회 실패"; return 1; }
 
   _provision_user "admin@nullus.io" "admin@nullus.io" "Admin" "User" "nullus123!" "true"
-  _provision_user "dev@nullus.io"   "dev@nullus.io"   "Dev"   "User" "nullus123!" "false"
+  # dev@nullus.io 는 더 만들지 않는다. 공개된 비밀번호를 가진 시험 계정이 고객 설치본에
+  # 남았다 — 개발자 계정은 설치 뒤 관리자가 만든다. DB 쪽 짝은 000111 이 지운다.
 
-  log_ok "테스트 사용자 프로비저닝 완료"
+  log_ok "관리자 계정 프로비저닝 완료"
 }
 
 _provision_user() {

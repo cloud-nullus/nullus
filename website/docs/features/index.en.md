@@ -19,7 +19,7 @@ Sources: `web/src/components/layout/nav-model.tsx` (sidebar),
 | [Stack List](stack/list.md) | `/stack/list` | <span class="role role-admin">admin</span> <span class="role role-devops">devops</span> | View installed stacks with their status and access info |
 | [Stack History](stack/history.md) | `/stack/history` | <span class="role role-admin">admin</span> <span class="role role-devops">devops</span> | Compare stack changes and roll them back |
 | [Stack Version](stack/versions.md) | `/stack/version` | <span class="role role-admin">admin</span> <span class="role role-devops">devops</span> | View the tool-version compatibility matrix |
-| [Stack Version Management](stack/versions.md#stack-version-management) | `/admin/stack-versions` | <span class="role role-admin">admin</span> | Register and edit the compatibility matrix yourself |
+| [Stack Version Management](stack/versions.md#stack-version-management) | `/admin/stack-versions` | <span class="role role-admin">admin</span> | Review the compatibility matrices (version catalog) and manage upgrade bundles |
 | [OSS Default Resource](stack/oss-defaults.md) | `/stack/oss-resource-default` | <span class="role role-admin">admin</span> <span class="role role-devops">devops</span> | Tune per-tool CPU and memory defaults |
 
 ### CI/CD

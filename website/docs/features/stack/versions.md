@@ -38,8 +38,8 @@
 <span class="route">/admin/stack-versions</span>
 <span class="role role-admin">admin</span>
 
-매트릭스를 등록·수정하는 관리자 화면입니다. 사이드바에서는 "데브섹옵스 스택"
-그룹 안에 있지만 주소는 `/admin/` 입니다.
+호환성 매트릭스와 업그레이드 번들을 다루는 관리자 화면입니다. 사이드바에서는
+"데브섹옵스 스택" 그룹 안에 있지만 주소는 `/admin/` 입니다.
 
 왼쪽에 매트릭스 목록(이름, `verified`·`untested`·`unsupported` 배지, ID,
 `K8s <범위> · 도구 N개`)이 있고, 오른쪽 상세에는 Kubernetes 지원 범위, 도구
@@ -49,12 +49,39 @@
 
 검색·상태 필터 바는 **매트릭스가 5개를 넘을 때만** 나타납니다.
 
+[버전 카탈로그](#버전-카탈로그)에서 온 매트릭스에는 목록과 상세에 `카탈로그` 배지가
+붙고, 상세에는 **편집**·**삭제** 버튼 대신 고칠 파일(`catalog/compatibility/<id>.yaml`)이
+나옵니다. 기본으로 들어 있는 매트릭스는 모두 카탈로그에서 옵니다.
+
 !!! warning "새 매트릭스·편집·삭제는 404 입니다"
     세 버튼이 `/api/v1/admin/compatibility/matrices` 를 부르는데, 그 라우트를
     등록하는 함수가 서버에서 **한 번도 호출되지 않습니다.** 등록했더라도 관리
-    기능 옵션이 빠져 있어 아무 일도 하지 않습니다.
+    기능 옵션이 빠져 있어 아무 일도 하지 않습니다. 라우트가 살아나도 카탈로그
+    매트릭스의 편집·삭제는 `409 COMPATIBILITY_MATRIX_READ_ONLY` 로 막힙니다.
 
-    지금 매트릭스를 추가하는 길은 **마이그레이션 시드**뿐입니다.
+    매트릭스를 더하거나 고치는 길은 [버전 카탈로그](#버전-카탈로그)를 고치는 PR 입니다.
+
+## 버전 카탈로그
+
+호환성 매트릭스의 원본은 저장소의
+[`catalog/`](https://github.com/cloud-nullus/nullus/tree/main/catalog) 디렉터리입니다.
+매트릭스 하나가 `catalog/compatibility/<id>.yaml` 파일 하나이고, `catalog/versions.yaml` 은
+Nullus 가 설치하는 차트·앱 버전(설치 기준선)을 적습니다.
+
+API 는 카탈로그를 바이너리에 내장하고, **기동할 때 DB 의 매트릭스를 카탈로그와 같게
+맞춥니다.**
+
+- 카탈로그에 있는 매트릭스는 넣거나 고치고, 카탈로그에서 빠진 매트릭스는 지웁니다.
+  내용이 같으면 손대지 않습니다.
+- 그 설치본에서 만든 매트릭스(`local`)는 건드리지 않습니다. 같은 id 의 `local` 매트릭스가
+  있으면 그 카탈로그 매트릭스는 들어가지 않고 경고 로그가 남습니다.
+- 맞추기에 실패하면 DB 를 그대로 두고 경고 로그(`compatibility catalog sync failed`)만
+  남깁니다. 배포 게이트는 DB 에 있던 매트릭스로 계속 판정합니다.
+
+카탈로그 매트릭스를 바꾸려면 `catalog/compatibility/<id>.yaml` 을 고치는 PR 을 올립니다.
+그 PR 이 들어간 버전의 Nullus 가 뜰 때 반영됩니다. 파일 형식과 검사는 저장소의
+[`catalog/README.md`](https://github.com/cloud-nullus/nullus/blob/main/catalog/README.md) 에
+있습니다.
 
 ## 업그레이드 번들
 

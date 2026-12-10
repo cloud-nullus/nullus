@@ -85,6 +85,8 @@ export interface RawCompatibilityMatrix {
   kubernetes?: RawKubernetesRange
   tools?: RawCompatibilityTool[]
   Tools?: RawCompatibilityTool[] | Record<string, RawCompatibilityTool>
+  source?: string
+  Source?: string
 }
 
 export interface RawStackItem {
@@ -296,6 +298,8 @@ export const normalizeCompatibilityMatrix = (raw: RawCompatibilityMatrix): Compa
     status: normalizedStatus,
     k8sRange: normalizeK8sRange(raw),
     tools,
+    // 모르는 값은 local 로 본다 — 고칠 수 있다고 보여도 서버가 409 로 막는다.
+    source: (raw.source ?? raw.Source) === 'catalog' ? 'catalog' : 'local',
   }
 }
 
